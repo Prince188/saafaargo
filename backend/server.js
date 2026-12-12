@@ -1,6 +1,8 @@
 const express = require('express');
 const connectDB = require("./config/db");
 const cors = require('cors');
+const compression = require('compression');
+const zlib = require('zlib');
 
 // Login and Register routes
 const authRoutes = require("./routes/authRoutes");
@@ -32,6 +34,21 @@ app.use(cors({
         "https://saafaargo-three.vercel.app"
     ],
     credentials: true
+}));
+
+app.use(compression({
+    threshold: 1024,
+    filter: (req, res) => {
+        if (req.headers['x-no-compression']) {
+            return false;
+        }
+        return compression.filter(req, res);
+    },
+    brotli: {
+        params: {
+            [zlib.constants.BROTLI_PARAM_QUALITY]: 4,
+        },
+    },
 }));
 
 

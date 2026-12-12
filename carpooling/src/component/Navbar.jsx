@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-    FaUser,
     FaPlus,
-    FaHome,
-    FaCompass,
-    FaRoute,
     FaBars,
     FaTimes,
-    FaSignInAlt,
-    FaUserPlus
+    FaChevronRight,
+    FaShieldAlt
 } from "react-icons/fa";
+
+const NAV_LINKS = [
+    { to: "/", label: "Home" },
+    { to: "/how-it-works", label: "How it works" },
+    { to: "/about-us", label: "About" },
+];
 
 const Navbar = () => {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -21,12 +23,17 @@ const Navbar = () => {
     const location = useLocation();
 
     const loadUser = () => {
-        const storedUser = JSON.parse(localStorage.getItem("user") || "null");
-        setUser(storedUser);
+        try {
+            const storedUser = JSON.parse(localStorage.getItem("user") || "null");
+            setUser(storedUser);
+        } catch {
+            setUser(null);
+        }
     };
 
     useEffect(() => {
         loadUser();
+        setMobileMenuOpen(false);
         window.addEventListener("authChange", loadUser);
         return () => window.removeEventListener("authChange", loadUser);
     }, [location]);
@@ -39,7 +46,7 @@ const Navbar = () => {
                 headers: { Authorization: `Bearer ${token}` },
             });
             const data = await res.json();
-            if (res.ok) setUnreadCount(data.unreadCount);
+            if (res.ok) setUnreadCount(data.unreadCount || 0);
         } catch (err) {}
     };
 
@@ -49,18 +56,30 @@ const Navbar = () => {
             const interval = setInterval(fetchUnreadCount, 30000);
             return () => clearInterval(interval);
         }
+        setUnreadCount(0);
     }, [user]);
 
-    const isAdmin = user?.role === "admin";
-
-    // Handle iOS-like blur scroll effect
     useEffect(() => {
-        const handleScroll = () => setScrolled(window.scrollY > 12);
-        window.addEventListener("scroll", handleScroll);
+        const handleScroll = () => setScrolled(window.scrollY > 8);
+        window.addEventListener("scroll", handleScroll, { passive: true });
         return () => window.removeEventListener("scroll", handleScroll);
     }, []);
 
-    const isActive = (path) => location.pathname === path;
+    useEffect(() => {
+        if (!mobileMenuOpen) return;
+        const handleKeyDown = (e) => {
+            if (e.key === "Escape") setMobileMenuOpen(false);
+        };
+        document.body.style.overflow = "hidden";
+        window.addEventListener("keydown", handleKeyDown);
+        return () => {
+            document.body.style.overflow = "";
+            window.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [mobileMenuOpen]);
+
+    const isAdmin = user?.role === "admin";
+    const isActive = (path) => location.pathname.toLowerCase() === path.toLowerCase();
 
     const getInitials = () => {
         if (!user) return "";
@@ -70,137 +89,124 @@ const Navbar = () => {
     return (
         <>
             <header
-                className={`sticky top-0 left-0 right-0 z-[1000] transition-all duration-300 ${
+                className={`sticky top-0 left-0 right-0 z-[1000] bg-[#FDFBF7] border-b transition-shadow duration-200 ${
                     scrolled
-                        ? "bg-white/85 backdrop-blur-2xl shadow-[0_4px_24px_rgba(0,0,0,0.04)] border-b border-black/[0.05]"
-                        : "bg-white/70 backdrop-blur-xl border-b border-black/[0.03]"
+                        ? "border-[#E3DDD1] shadow-[0_2px_12px_rgba(26,58,46,0.06)]"
+                        : "border-[#EDE8DF]"
                 }`}
             >
-                <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-
-                    {/* LOGO */}
-                    <div className="flex-shrink-0">
+                <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+                    {/* LEFT: LOGO + TEXT NAVIGATION */}
+                    <div className="flex items-center gap-8 lg:gap-10">
                         <Link
                             to="/"
-                            className="flex items-center no-underline transition-transform duration-200 active:scale-95"
+                            className="flex items-center shrink-0 no-underline focus:outline-none"
                             aria-label="SafarGo home"
                         >
                             <img
                                 src="/logo.png"
-                                alt="SafarGo Logo"
-                                className="h-9 lg:h-10 w-auto object-contain"
+                                alt="SafarGo"
+                                className="h-8 sm:h-9 w-auto object-contain"
                             />
                         </Link>
+
+                        <nav className="hidden lg:flex items-center gap-7" aria-label="Main navigation">
+                            {NAV_LINKS.map((item) => {
+                                const active = isActive(item.to);
+                                return (
+                                    <Link
+                                        key={item.to}
+                                        to={item.to}
+                                        className={`relative py-5 text-[14px] transition-colors duration-150 no-underline ${
+                                            active
+                                                ? "text-forest font-semibold"
+                                                : "text-[#525853] font-medium hover:text-forest"
+                                        }`}
+                                    >
+                                        <span>{item.label}</span>
+                                        {active && (
+                                            <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-forest rounded-full" />
+                                        )}
+                                    </Link>
+                                );
+                            })}
+                        </nav>
                     </div>
 
-                    {/* NAV PILLS - Desktop (Apple Segmented Style) */}
-                    <nav className="hidden lg:flex items-center p-1 bg-black/[0.03] backdrop-blur-md rounded-full border border-black/[0.04]">
-                        <Link
-                            to="/"
-                            className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-[13px] font-medium transition-all duration-200 no-underline ${
-                                isActive("/")
-                                    ? "bg-white text-forest shadow-[0_2px_8px_rgba(0,0,0,0.06)] font-semibold"
-                                    : "text-[#555] hover:text-forest hover:bg-white/50 active:scale-95"
-                            }`}
-                        >
-                            <FaHome className="text-xs opacity-75" />
-                            <span>Home</span>
-                        </Link>
-
-                        <Link
-                            to="/about-us"
-                            className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-[13px] font-medium transition-all duration-200 no-underline ${
-                                isActive("/about-us")
-                                    ? "bg-white text-forest shadow-[0_2px_8px_rgba(0,0,0,0.06)] font-semibold"
-                                    : "text-[#555] hover:text-forest hover:bg-white/50 active:scale-95"
-                            }`}
-                        >
-                            <FaCompass className="text-xs opacity-75" />
-                            <span>About</span>
-                        </Link>
-
-                        <Link
-                            to="/how-it-works"
-                            className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-[13px] font-medium transition-all duration-200 no-underline ${
-                                isActive("/how-it-works")
-                                    ? "bg-white text-forest shadow-[0_2px_8px_rgba(0,0,0,0.06)] font-semibold"
-                                    : "text-[#555] hover:text-forest hover:bg-white/50 active:scale-95"
-                            }`}
-                        >
-                            <FaRoute className="text-xs opacity-75" />
-                            <span>How it works</span>
-                        </Link>
-                    </nav>
-
-                    {/* RIGHT ACTIONS */}
-                    <div className="flex items-center gap-2 sm:gap-3">
-
-                        {/* OFFER RIDE - Apple Primary Pill */}
+                    {/* RIGHT: ACTIONS & ACCOUNT */}
+                    <div className="flex items-center gap-2.5 sm:gap-3">
                         <Link
                             to="/offer-ride"
-                            className="flex items-center gap-2 text-white bg-gradient-primary hover:opacity-95 px-4 sm:px-5 py-2 rounded-full text-[13px] font-semibold tracking-tight shadow-[0_2px_12px_rgba(26,58,46,0.25)] transition-all duration-200 active:scale-95 no-underline"
+                            className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-[13.5px] font-semibold transition-colors duration-150 no-underline ${
+                                user
+                                    ? "bg-forest text-white hover:bg-forest-light"
+                                    : "bg-[#F5F2EB] text-forest hover:bg-[#EBE5D9] border border-[#E3DDD1]"
+                            }`}
                         >
-                            <FaPlus className="text-xs" />
-                            <span className="hidden sm:inline">Offer Ride</span>
+                            <FaPlus className="text-[10px]" />
+                            <span className="hidden sm:inline">Offer a ride</span>
                             <span className="sm:hidden">Offer</span>
                         </Link>
 
-                        {/* PROFILE / AUTH BUTTONS */}
                         {user ? (
-                            <Link
-                                to="/dashboard"
-                                className={`w-9 h-9 rounded-full flex items-center justify-center overflow-hidden transition-all duration-200 active:scale-95 relative no-underline ring-1 ${
-                                    isActive("/dashboard")
-                                        ? "ring-2 ring-forest shadow-[0_0_0_2px_rgba(26,58,46,0.2)]"
-                                        : "ring-black/[0.08] hover:ring-black/20"
-                                }`}
-                                aria-label="Dashboard"
-                            >
-                                {user.profilePic ? (
-                                    <img src={user.profilePic} alt="" className="w-full h-full object-cover" />
-                                ) : (
-                                    <div className="w-full h-full bg-forest text-white flex items-center justify-center">
-                                        <span className="text-[12px] font-bold">{getInitials()}</span>
+                            <div className="flex items-center gap-2">
+                                {isAdmin && (
+                                    <Link
+                                        to="/admin/dashboard"
+                                        className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-semibold text-forest bg-[#F5F2EB] hover:bg-[#EBE5D9] border border-[#E3DDD1] rounded-lg transition-colors duration-150 no-underline"
+                                    >
+                                        <FaShieldAlt className="text-[11px] text-sage" />
+                                        <span>Admin</span>
+                                    </Link>
+                                )}
+
+                                <Link
+                                    to="/dashboard"
+                                    className={`inline-flex items-center gap-2.5 pl-1.5 pr-2 sm:pr-3 py-1 rounded-full border transition-colors duration-150 no-underline ${
+                                        isActive("/dashboard") || location.pathname.startsWith("/dashboard/")
+                                            ? "bg-white border-forest text-forest"
+                                            : "bg-white border-[#E3DDD1] hover:border-forest/40 text-charcoal"
+                                    }`}
+                                    aria-label="Account dashboard"
+                                >
+                                    <div className="relative w-7 h-7 rounded-full overflow-hidden bg-forest text-white flex items-center justify-center shrink-0">
+                                        {user.profilePic ? (
+                                            <img src={user.profilePic} alt="" className="w-full h-full object-cover" />
+                                        ) : (
+                                            <span className="text-[11px] font-bold tracking-tight">{getInitials()}</span>
+                                        )}
                                     </div>
-                                )}
-                                {unreadCount > 0 && (
-                                    <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center px-1 leading-none border border-white shadow-sm">
-                                        {unreadCount > 9 ? "9+" : unreadCount}
+                                    <span className="hidden md:inline text-[13.5px] font-medium max-w-[110px] truncate">
+                                        {user.firstName || "Dashboard"}
                                     </span>
-                                )}
-                            </Link>
+                                    {unreadCount > 0 && (
+                                        <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-forest text-white text-[10px] font-bold flex items-center justify-center leading-none tabular-nums">
+                                            {unreadCount > 9 ? "9+" : unreadCount}
+                                        </span>
+                                    )}
+                                </Link>
+                            </div>
                         ) : (
-                            <div className="hidden sm:flex items-center gap-2">
+                            <div className="hidden sm:flex items-center gap-2 pl-1">
                                 <Link
                                     to="/login"
-                                    className="px-3.5 py-1.5 text-[13px] font-medium text-[#444] hover:text-forest hover:bg-black/[0.04] rounded-full transition-all duration-200 active:scale-95 no-underline"
+                                    className="px-3.5 py-2 text-[13.5px] font-medium text-[#37413C] hover:text-forest rounded-lg hover:bg-[#F5F2EB] transition-colors duration-150 no-underline"
                                 >
-                                    Log In
+                                    Log in
                                 </Link>
                                 <Link
                                     to="/register"
-                                    className="px-3.5 py-1.5 text-[13px] font-semibold text-forest bg-sage/15 hover:bg-sage/25 rounded-full transition-all duration-200 active:scale-95 no-underline border border-sage/20"
+                                    className="px-4 py-2 text-[13.5px] font-semibold text-white bg-forest hover:bg-forest-light rounded-lg transition-colors duration-150 no-underline"
                                 >
-                                    Sign Up
+                                    Sign up
                                 </Link>
                             </div>
                         )}
 
-                        {/* Admin Pill */}
-                        {isAdmin && (
-                            <Link
-                                to="/admin/dashboard"
-                                className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-forest bg-black/[0.04] hover:bg-black/[0.07] rounded-full transition-all duration-200 active:scale-95 no-underline"
-                            >
-                                <FaUser className="text-[11px]" />
-                                <span>Admin</span>
-                            </Link>
-                        )}
-
-                        {/* HAMBURGER BUTTON - Mobile */}
+                        {/* MOBILE MENU BUTTON */}
                         <button
                             type="button"
-                            className="lg:hidden w-9 h-9 bg-black/[0.04] hover:bg-black/[0.07] active:scale-95 rounded-full flex items-center justify-center cursor-pointer transition-all duration-200 border border-black/[0.04]"
+                            className="lg:hidden w-9 h-9 rounded-lg border border-[#E3DDD1] bg-white hover:bg-[#F5F2EB] flex items-center justify-center cursor-pointer transition-colors duration-150"
                             onClick={() => setMobileMenuOpen(true)}
                             aria-label="Open menu"
                         >
@@ -210,136 +216,132 @@ const Navbar = () => {
                 </div>
             </header>
 
-            {/* MOBILE SHEET / DRAWER (iOS Bottom Sheet / Frosted Glass Drawer) */}
+            {/* MOBILE DRAWER */}
             {mobileMenuOpen && (
-                <div className="fixed inset-0 z-[2000] lg:hidden animate-fade-in-up">
+                <div className="fixed inset-0 z-[2000] lg:hidden">
                     <div
-                        className="absolute inset-0 bg-black/40 backdrop-blur-md transition-opacity duration-300"
+                        className="absolute inset-0 bg-[#1A3A2E]/35 transition-opacity"
                         onClick={() => setMobileMenuOpen(false)}
                     />
-                    <div className="absolute top-0 right-0 bottom-0 w-[290px] sm:w-[320px] bg-white/95 backdrop-blur-2xl shadow-[-8px_0_30px_rgba(0,0,0,0.12)] animate-slide-left flex flex-col border-l border-black/[0.06] z-[2010]">
-                        
+                    <div className="absolute top-0 right-0 bottom-0 w-[300px] max-w-[85vw] bg-[#FDFBF7] border-l border-[#E3DDD1] shadow-[-12px_0_32px_rgba(26,58,46,0.12)] flex flex-col">
                         {/* Drawer Header */}
-                        <div className="flex items-center justify-between px-6 py-5 border-b border-black/[0.06]">
-                            <div className="flex items-center gap-2.5">
-                                <span className="w-2 h-2 rounded-full bg-forest animate-pulse"></span>
-                                <span className="text-[12px] font-bold tracking-[0.14em] text-forest uppercase">SAFARGO</span>
-                            </div>
+                        <div className="flex items-center justify-between px-5 h-16 border-b border-[#E3DDD1]">
+                            <Link
+                                to="/"
+                                onClick={() => setMobileMenuOpen(false)}
+                                className="flex items-center no-underline"
+                            >
+                                <img
+                                    src="/logo.png"
+                                    alt="SafarGo"
+                                    className="h-8 w-auto object-contain"
+                                />
+                            </Link>
                             <button
                                 type="button"
-                                className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.05] hover:bg-black/[0.1] active:scale-90 transition-all duration-200 cursor-pointer"
+                                className="w-8 h-8 rounded-lg border border-[#E3DDD1] bg-white hover:bg-[#F5F2EB] flex items-center justify-center cursor-pointer transition-colors"
                                 onClick={() => setMobileMenuOpen(false)}
                                 aria-label="Close menu"
                             >
-                                <FaTimes className="text-xs text-stone" />
+                                <FaTimes className="text-xs text-forest" />
                             </button>
                         </div>
 
-                        {/* Navigation Items (iOS List Group Style) */}
-                        <nav className="flex-1 overflow-y-auto p-4 space-y-1.5">
-                            <Link
-                                to="/"
-                                className={`flex items-center gap-3.5 px-4 py-3 rounded-2xl text-[14px] font-medium transition-all duration-200 no-underline active:scale-98 ${
-                                    isActive("/")
-                                        ? "bg-gradient-primary text-white font-semibold shadow-sm"
-                                        : "text-charcoal hover:bg-black/[0.04]"
-                                }`}
-                                onClick={() => setMobileMenuOpen(false)}
-                            >
-                                <FaHome className={isActive("/") ? "text-white" : "text-sage"} />
-                                <span>Home</span>
-                            </Link>
+                        {/* Navigation Links */}
+                        <nav className="flex-1 overflow-y-auto px-4 py-5 flex flex-col justify-between">
+                            <div className="space-y-1">
+                                {NAV_LINKS.map((item) => {
+                                    const active = isActive(item.to);
+                                    return (
+                                        <Link
+                                            key={item.to}
+                                            to={item.to}
+                                            onClick={() => setMobileMenuOpen(false)}
+                                            className={`flex items-center justify-between px-3.5 py-3 rounded-lg text-[15px] no-underline transition-colors ${
+                                                active
+                                                    ? "bg-forest text-white font-semibold"
+                                                    : "text-[#2A332D] font-medium hover:bg-[#F5F2EB]"
+                                            }`}
+                                        >
+                                            <span>{item.label}</span>
+                                            <FaChevronRight className={`text-[10px] ${active ? "text-white/70" : "text-[#9CA3AF]"}`} />
+                                        </Link>
+                                    );
+                                })}
 
-                            <Link
-                                to="/offer-ride"
-                                className={`flex items-center gap-3.5 px-4 py-3 rounded-2xl text-[14px] font-medium transition-all duration-200 no-underline active:scale-98 ${
-                                    isActive("/offer-ride")
-                                        ? "bg-gradient-primary text-white font-semibold shadow-sm"
-                                        : "text-charcoal hover:bg-black/[0.04]"
-                                }`}
-                                onClick={() => setMobileMenuOpen(false)}
-                            >
-                                <FaPlus className={isActive("/offer-ride") ? "text-white" : "text-sage"} />
-                                <span>Offer Ride</span>
-                            </Link>
+                                <Link
+                                    to="/offer-ride"
+                                    onClick={() => setMobileMenuOpen(false)}
+                                    className={`flex items-center justify-between px-3.5 py-3 rounded-lg text-[15px] no-underline transition-colors ${
+                                        isActive("/offer-ride")
+                                            ? "bg-forest text-white font-semibold"
+                                            : "text-forest font-semibold bg-[#F5F2EB] hover:bg-[#EBE5D9]"
+                                    }`}
+                                >
+                                    <span>Offer a ride</span>
+                                    <FaPlus className="text-[11px]" />
+                                </Link>
+                            </div>
 
-                            <Link
-                                to="/about-us"
-                                className={`flex items-center gap-3.5 px-4 py-3 rounded-2xl text-[14px] font-medium transition-all duration-200 no-underline active:scale-98 ${
-                                    isActive("/about-us")
-                                        ? "bg-gradient-primary text-white font-semibold shadow-sm"
-                                        : "text-charcoal hover:bg-black/[0.04]"
-                                }`}
-                                onClick={() => setMobileMenuOpen(false)}
-                            >
-                                <FaCompass className={isActive("/about-us") ? "text-white" : "text-sage"} />
-                                <span>About Us</span>
-                            </Link>
-
-                            <Link
-                                to="/how-it-works"
-                                className={`flex items-center gap-3.5 px-4 py-3 rounded-2xl text-[14px] font-medium transition-all duration-200 no-underline active:scale-98 ${
-                                    isActive("/how-it-works")
-                                        ? "bg-gradient-primary text-white font-semibold shadow-sm"
-                                        : "text-charcoal hover:bg-black/[0.04]"
-                                }`}
-                                onClick={() => setMobileMenuOpen(false)}
-                            >
-                                <FaRoute className={isActive("/how-it-works") ? "text-white" : "text-sage"} />
-                                <span>How it works</span>
-                            </Link>
-
-                            {/* ACCOUNT SECTION */}
-                            <div className="pt-4 mt-4 border-t border-black/[0.06]">
-                                <span className="block text-[10px] font-extrabold tracking-[0.16em] text-stone-400 uppercase px-4 mb-2.5">
-                                    ACCOUNT
-                                </span>
-
+                            {/* Account Section */}
+                            <div className="pt-5 mt-6 border-t border-[#E3DDD1] space-y-2.5">
                                 {user ? (
-                                    <Link
-                                        to="/dashboard"
-                                        className="flex items-center gap-3.5 px-4 py-3 rounded-2xl text-[14px] font-medium text-charcoal hover:bg-black/[0.04] transition-all duration-200 no-underline active:scale-98"
-                                        onClick={() => setMobileMenuOpen(false)}
-                                    >
-                                        <div className="w-8 h-8 rounded-full bg-forest text-white flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
-                                            {user?.profilePic ? (
-                                                <img src={user.profilePic} alt="" className="w-full h-full object-cover" />
-                                            ) : (
-                                                getInitials()
+                                    <>
+                                        <Link
+                                            to="/dashboard"
+                                            onClick={() => setMobileMenuOpen(false)}
+                                            className="flex items-center justify-between px-3.5 py-3 rounded-lg bg-white border border-[#E3DDD1] text-charcoal hover:border-forest/40 no-underline transition-colors"
+                                        >
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <div className="w-8 h-8 rounded-full bg-forest text-white flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
+                                                    {user.profilePic ? (
+                                                        <img src={user.profilePic} alt="" className="w-full h-full object-cover" />
+                                                    ) : (
+                                                        getInitials()
+                                                    )}
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="text-[14px] font-semibold text-forest truncate">
+                                                        {user.firstName ? `${user.firstName} ${user.lastName || ""}`.trim() : "My Account"}
+                                                    </p>
+                                                    <p className="text-[12px] text-[#6B7280]">View dashboard</p>
+                                                </div>
+                                            </div>
+                                            {unreadCount > 0 && (
+                                                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-forest text-white text-[11px] font-bold flex items-center justify-center tabular-nums">
+                                                    {unreadCount > 9 ? "9+" : unreadCount}
+                                                </span>
                                             )}
-                                        </div>
-                                        <span>Dashboard</span>
-                                    </Link>
+                                        </Link>
+
+                                        {isAdmin && (
+                                            <Link
+                                                to="/admin/dashboard"
+                                                onClick={() => setMobileMenuOpen(false)}
+                                                className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-[#F5F2EB] text-forest text-[14px] font-semibold no-underline hover:bg-[#EBE5D9] transition-colors"
+                                            >
+                                                <span>Admin dashboard</span>
+                                                <FaShieldAlt className="text-xs text-sage" />
+                                            </Link>
+                                        )}
+                                    </>
                                 ) : (
-                                    <div className="space-y-1.5">
+                                    <div className="grid grid-cols-2 gap-2.5">
                                         <Link
                                             to="/login"
-                                            className="flex items-center gap-3.5 px-4 py-3 rounded-2xl text-[14px] font-medium text-charcoal hover:bg-black/[0.04] transition-all duration-200 no-underline active:scale-98"
                                             onClick={() => setMobileMenuOpen(false)}
+                                            className="py-2.5 px-3 text-center rounded-lg border border-[#E3DDD1] bg-white text-[14px] font-semibold text-forest hover:bg-[#F5F2EB] no-underline transition-colors"
                                         >
-                                            <FaSignInAlt className="text-sage" />
-                                            <span>Log In</span>
+                                            Log in
                                         </Link>
                                         <Link
                                             to="/register"
-                                            className="flex items-center gap-3.5 px-4 py-3 rounded-2xl text-[14px] font-semibold text-forest bg-sage/15 hover:bg-sage/25 transition-all duration-200 no-underline active:scale-98 border border-sage/20"
                                             onClick={() => setMobileMenuOpen(false)}
+                                            className="py-2.5 px-3 text-center rounded-lg bg-forest text-white text-[14px] font-semibold hover:bg-forest-light no-underline transition-colors"
                                         >
-                                            <FaUserPlus className="text-forest" />
-                                            <span>Create Account</span>
+                                            Sign up
                                         </Link>
                                     </div>
-                                )}
-
-                                {isAdmin && (
-                                    <Link
-                                        to="/admin/dashboard"
-                                        className="flex items-center gap-3.5 px-4 py-3 rounded-2xl text-[14px] font-medium text-charcoal hover:bg-black/[0.04] transition-all duration-200 no-underline active:scale-98 mt-1.5"
-                                        onClick={() => setMobileMenuOpen(false)}
-                                    >
-                                        <FaUser className="text-sage" />
-                                        <span>Admin Dashboard</span>
-                                    </Link>
                                 )}
                             </div>
                         </nav>
