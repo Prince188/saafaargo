@@ -324,7 +324,7 @@ const getSegmentTime = (ride, from, to) => {
 // ─────────────────────────────────────────────────────────────────────────────
 exports.getRides = async (req, res) => {
     try {
-        const { from, to, date, seats, minPrice, maxPrice, minTime, maxTime, womenOnly, noPets, noSmoking, sortBy } = req.query;
+        const { from, to, date, searchTime, seats, minPrice, maxPrice, minTime, maxTime, womenOnly, noPets, noSmoking, sortBy } = req.query;
         const requestedSeats = parseInt(seats) || 1;
 
         let dbQuery = {
@@ -458,6 +458,7 @@ exports.getRides = async (req, res) => {
                         toCity: toCity || "Unknown",
                         routeKey,
                         travelDate: date || "",
+                        travelTime: searchTime ? String(searchTime).trim() : "",
                         seats: requestedSeats,
                         resultsCount: rides.length,
                         userId: (userId && mongoose.Types.ObjectId.isValid(userId)) ? userId : null,

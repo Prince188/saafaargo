@@ -44,10 +44,10 @@ const SearchDemand = () => {
     const [activeFilter, setActiveFilter] = useState("all"); // all, zero_results, has_results
     const [page, setPage] = useState(1);
 
-    const openGmailCompose = (email, name, fromCity, toCity, travelDate) => {
+    const openGmailCompose = (email, name, fromCity, toCity, travelDate, travelTime) => {
         if (!email) return;
         const subject = `SafarGo Ride Update: ${fromCity || "Your route"} to ${toCity || "destination"}`;
-        const body = `Hi ${name || "there"},\n\nWe noticed you recently searched for a ride from ${fromCity || "your pickup"} to ${toCity || "your destination"}${travelDate ? ` on ${travelDate}` : ""}.\n\nOur team has ride options and verified drivers available for this route. Would you like us to help you reserve a seat?\n\nBest regards,\nSafarGo Team`;
+        const body = `Hi ${name || "there"},\n\nWe noticed you recently searched for a ride from ${fromCity || "your pickup"} to ${toCity || "your destination"}${travelDate ? ` on ${travelDate}` : ""}${travelTime ? ` around ${travelTime}` : ""}.\n\nOur team has ride options and verified drivers available for this route. Would you like us to help you reserve a seat?\n\nBest regards,\nSafarGo Team`;
         const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
         window.open(gmailUrl, "_blank", "noopener,noreferrer");
     };
@@ -116,6 +116,7 @@ const SearchDemand = () => {
                 "Full Origin",
                 "Full Destination",
                 "Travel Date",
+                "Preferred Time",
                 "Seats Requested",
                 "Results Count",
                 "Status",
@@ -132,6 +133,7 @@ const SearchDemand = () => {
                 `"${(log.from || "").replace(/"/g, '""')}"`,
                 `"${(log.to || "").replace(/"/g, '""')}"`,
                 `"${log.travelDate || "Not Specified"}"`,
+                `"${log.travelTime || "Not Specified"}"`,
                 log.seats || 1,
                 log.resultsCount || 0,
                 log.resultsCount === 0 ? "Unmet Demand" : "Rides Found",
@@ -437,7 +439,7 @@ const SearchDemand = () => {
                         <thead>
                             <tr className="border-b border-black/[0.06] bg-[#F8FAF9]/80 backdrop-blur-sm text-[11px] font-bold uppercase tracking-wider text-[#8E8E93]">
                                 <th className="py-4 px-6 font-bold">Route Corridor</th>
-                                <th className="py-4 px-6 font-bold">Travel Date & Seats</th>
+                                <th className="py-4 px-6 font-bold">Date, Time & Seats</th>
                                 <th className="py-4 px-6 font-bold">Results Status</th>
                                 <th className="py-4 px-6 font-bold">User / Passenger</th>
                                 <th className="py-4 px-6 font-bold">Searched At</th>
@@ -476,7 +478,8 @@ const SearchDemand = () => {
                                                         log.userId.firstName,
                                                         log.fromCity,
                                                         log.toCity,
-                                                        log.travelDate
+                                                        log.travelDate,
+                                                        log.travelTime
                                                     );
                                                 }
                                             }}
@@ -503,11 +506,15 @@ const SearchDemand = () => {
                                                 </div>
                                             </td>
 
-                                            {/* Travel Date & Seats */}
+                                            {/* Travel Date, Time & Seats */}
                                             <td className="py-4 px-6 text-[#6E6E73]">
                                                 <div className="font-bold text-[#1D1D1F] flex items-center gap-1.5">
                                                     <FiCalendar className="text-forest text-xs shrink-0" />
                                                     <span>{log.travelDate || "Flexible Date"}</span>
+                                                </div>
+                                                <div className="text-[11px] font-semibold text-forest mt-1 flex items-center gap-1.5">
+                                                    <FiClock className="text-[11px] shrink-0" />
+                                                    <span>{log.travelTime || "Time not specified"}</span>
                                                 </div>
                                                 <div className="text-[10px] text-[#8E8E93] mt-0.5 flex items-center gap-1">
                                                     <FiUsers className="text-[10px]" />
@@ -555,7 +562,8 @@ const SearchDemand = () => {
                                                                         log.userId.firstName,
                                                                         log.fromCity,
                                                                         log.toCity,
-                                                                        log.travelDate
+                                                                        log.travelDate,
+                                                                        log.travelTime
                                                                     );
                                                                 }}
                                                                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-forest text-white hover:bg-forest-light text-[11px] font-bold transition-all shadow-xs active:scale-95 shrink-0"
@@ -627,7 +635,8 @@ const SearchDemand = () => {
                                                 log.userId.firstName,
                                                 log.fromCity,
                                                 log.toCity,
-                                                log.travelDate
+                                                log.travelDate,
+                                                log.travelTime
                                             );
                                         }
                                     }}
@@ -657,13 +666,22 @@ const SearchDemand = () => {
                                         )}
                                     </div>
 
-                                    {/* Travel Date & Passenger Bar */}
+                                    {/* Travel Date, Time & Passenger Bar */}
                                     <div className="flex items-center justify-between text-xs pt-1 border-t border-black/[0.04]">
-                                        <div className="flex items-center gap-1.5 text-[#6E6E73]">
+                                        <div className="flex flex-wrap items-center gap-1.5 text-[#6E6E73]">
                                             <FiCalendar className="text-forest text-[11px]" />
                                             <span className="font-semibold text-[#1D1D1F]">
                                                 {log.travelDate || "Flexible"}
                                             </span>
+                                            {log.travelTime && (
+                                                <>
+                                                    <span className="text-[#8E8E93]">•</span>
+                                                    <span className="inline-flex items-center gap-1 font-semibold text-forest text-[11px]">
+                                                        <FiClock className="text-[10px]" />
+                                                        {log.travelTime}
+                                                    </span>
+                                                </>
+                                            )}
                                             <span className="text-[#8E8E93]">•</span>
                                             <span className="text-[11px]">{log.seats || 1} seat{(log.seats || 1) > 1 ? "s" : ""}</span>
                                         </div>
@@ -707,7 +725,8 @@ const SearchDemand = () => {
                                                         log.userId.firstName,
                                                         log.fromCity,
                                                         log.toCity,
-                                                        log.travelDate
+                                                        log.travelDate,
+                                                        log.travelTime
                                                     );
                                                 }}
                                                 className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-forest text-white text-[10px] font-bold shadow-xs active:scale-95"

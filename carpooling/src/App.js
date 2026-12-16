@@ -1,7 +1,8 @@
 import "leaflet/dist/leaflet.css";
 import { LoadScript } from "@react-google-maps/api";
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { markRolePromptSeen } from './component/RoleEntryModal';
 
 import ScrollToTop from './component/ScrollToTop';
 import MainLayout from '../src/component/MainLayout';
@@ -153,6 +154,14 @@ function getSkeletonForPath(path) {
 
 function App() {
   const location = useLocation();
+
+  useEffect(() => {
+    // Only show the Home role popup on direct external entry to "/".
+    // Visiting any other route marks the session as already inside the app.
+    if (location.pathname !== "/") {
+      markRolePromptSeen();
+    }
+  }, [location.pathname]);
 
   return (
     <LoadScript

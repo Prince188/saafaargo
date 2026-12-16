@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import SEO from "../component/SEO";
+import RoleEntryModal, { hasSeenRolePrompt, markRolePromptSeen } from "../component/RoleEntryModal";
+import { showWarning } from "../utils/toastConfig";
 import {
     FaMapPin,
     FaCalendar,
@@ -45,8 +47,10 @@ export default function Home() {
         { from: "Ahmedabad", to: "Surat" }
     ]);
     const [selectedDate, setSelectedDate] = useState(null);
+    const [selectedTime, setSelectedTime] = useState(null);
     const [guests, setGuests] = useState(1);
     const [guestsOpen, setGuestsOpen] = useState(false);
+    const [showRoleModal, setShowRoleModal] = useState(false);
 
     // ---- ANIMATION & SCROLL STATES ----
     const [bentoVisible, setBentoVisible] = useState(false);
@@ -77,12 +81,22 @@ export default function Home() {
 
     const handleSearch = (e) => {
         e.preventDefault();
-        if (!from || !to || !selectedDate) return;
+        if (!from || !to || !selectedDate || !selectedTime) {
+            showWarning("Please select pickup, destination, date, and preferred time");
+            return;
+        }
+
+        const formattedTime = selectedTime.toLocaleTimeString("en-US", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true,
+        });
 
         const searchPayload = {
             from: from.trim(),
             to: to.trim(),
             date: selectedDate.toLocaleDateString("en-CA"),
+            time: formattedTime,
             seats: guests,
         };
 
@@ -266,8 +280,37 @@ export default function Home() {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [guestsOpen]);
 
+    // Show Driver / Passenger prompt once per session on direct Home entry
+    useEffect(() => {
+        if (!hasSeenRolePrompt()) {
+            setShowRoleModal(true);
+        }
+    }, []);
+
+    const handleSelectPassenger = () => {
+        markRolePromptSeen();
+        setShowRoleModal(false);
+    };
+
+    const handleSelectDriver = () => {
+        markRolePromptSeen();
+        setShowRoleModal(false);
+        navigate("/offer-ride");
+    };
+
+    const handleCloseRoleModal = () => {
+        markRolePromptSeen();
+        setShowRoleModal(false);
+    };
+
     return (
         <div className="min-h-screen bg-[#F8FAF9] text-[#1D1D1F] overflow-hidden font-sans selection:bg-forest selection:text-white">
+            <RoleEntryModal
+                isOpen={showRoleModal}
+                onSelectPassenger={handleSelectPassenger}
+                onSelectDriver={handleSelectDriver}
+                onClose={handleCloseRoleModal}
+            />
             <SEO
                 title="Intercity Carpooling & Verified Ridesharing in India"
                 description="SafarGo is India's trusted intercity carpooling platform. Share empty car seats, halve travel costs, and ride with verified co-travellers across India."
@@ -367,18 +410,18 @@ export default function Home() {
                         </p>
 
                         {/* SEARCH CARD - Apple Maps Squircle with Aura Glow */}
-                        <div className="max-w-[980px] mx-auto animate-fade-in-up-delay relative z-30">
+                        <div className="max-w-[1140px] mx-auto animate-fade-in-up-delay relative z-30">
                             <form
-                                className="bg-white/90 backdrop-blur-2xl rounded-[28px] sm:rounded-[32px] p-3 sm:p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-2 sm:gap-2.5 shadow-[0_12px_44px_rgba(26,58,46,0.08)] border border-white/80 ring-1 ring-black/[0.04] transition-all duration-300 hover:shadow-[0_20px_50px_rgba(26,58,46,0.14)] relative z-30 animate-aura-glow"
+                                className="bg-white/90 backdrop-blur-2xl rounded-[28px] sm:rounded-[32px] p-3 sm:p-3.5 flex flex-col lg:flex-row items-stretch lg:items-center gap-2 sm:gap-2 shadow-[0_12px_44px_rgba(26,58,46,0.08)] border border-white/80 ring-1 ring-black/[0.04] transition-all duration-300 hover:shadow-[0_20px_50px_rgba(26,58,46,0.14)] relative z-30 animate-aura-glow"
                                 onSubmit={handleSearch}
                             >
 
                                 {/* FROM INPUT */}
-                                <div className="flex-1 relative flex items-center gap-3 px-3.5 py-3 rounded-2xl transition-all duration-200 hover:bg-black/[0.025] focus-within:bg-black/[0.03]">
+                                <div className="flex-1 min-w-0 relative flex items-center gap-3 px-3.5 py-3 rounded-2xl transition-all duration-200 hover:bg-black/[0.025] focus-within:bg-black/[0.03]">
                                     <div className="w-8 h-8 rounded-full bg-forest/5 flex items-center justify-center shrink-0">
                                         <FaMapPin className="text-sage text-sm" />
                                     </div>
-                                    <div className="flex-1 text-left">
+                                    <div className="flex-1 min-w-0 text-left">
                                         <label className="block text-[10px] font-bold tracking-[0.14em] text-stone-400 uppercase leading-none mb-1">
                                             PICKUP
                                         </label>
@@ -394,14 +437,14 @@ export default function Home() {
                                 </div>
 
                                 {/* Hairline Divider */}
-                                <div className="hidden md:block w-px h-8 bg-black/[0.06]"></div>
+                                <div className="hidden lg:block w-px h-8 bg-black/[0.06]"></div>
 
                                 {/* TO INPUT */}
-                                <div className="flex-1 relative flex items-center gap-3 px-3.5 py-3 rounded-2xl transition-all duration-200 hover:bg-black/[0.025] focus-within:bg-black/[0.03]">
+                                <div className="flex-1 min-w-0 relative flex items-center gap-3 px-3.5 py-3 rounded-2xl transition-all duration-200 hover:bg-black/[0.025] focus-within:bg-black/[0.03]">
                                     <div className="w-8 h-8 rounded-full bg-forest/5 flex items-center justify-center shrink-0">
                                         <FaRoute className="text-sage text-sm" />
                                     </div>
-                                    <div className="flex-1 text-left">
+                                    <div className="flex-1 min-w-0 text-left">
                                         <label className="block text-[10px] font-bold tracking-[0.14em] text-stone-400 uppercase leading-none mb-1">
                                             DESTINATION
                                         </label>
@@ -417,14 +460,14 @@ export default function Home() {
                                 </div>
 
                                 {/* Hairline Divider */}
-                                <div className="hidden md:block w-px h-8 bg-black/[0.06]"></div>
+                                <div className="hidden lg:block w-px h-8 bg-black/[0.06]"></div>
 
                                 {/* DATE INPUT */}
-                                <div className="flex-1 relative flex items-center gap-3 px-3.5 py-3 rounded-2xl transition-all duration-200 hover:bg-black/[0.025] focus-within:bg-black/[0.03]">
+                                <div className="flex-1 min-w-0 relative flex items-center gap-3 px-3.5 py-3 rounded-2xl transition-all duration-200 hover:bg-black/[0.025] focus-within:bg-black/[0.03]">
                                     <div className="w-8 h-8 rounded-full bg-forest/5 flex items-center justify-center shrink-0">
                                         <FaCalendar className="text-sage text-sm" />
                                     </div>
-                                    <div className="flex-1 text-left">
+                                    <div className="flex-1 min-w-0 text-left">
                                         <label className="block text-[10px] font-bold tracking-[0.14em] text-stone-400 uppercase leading-none mb-1">
                                             DATE
                                         </label>
@@ -442,10 +485,38 @@ export default function Home() {
                                 </div>
 
                                 {/* Hairline Divider */}
-                                <div className="hidden md:block w-px h-8 bg-black/[0.06]"></div>
+                                <div className="hidden lg:block w-px h-8 bg-black/[0.06]"></div>
+
+                                {/* TIME INPUT (Logged for Admin demand insights; does not filter ride results) */}
+                                <div className="flex-1 min-w-0 relative flex items-center gap-3 px-3.5 py-3 rounded-2xl transition-all duration-200 hover:bg-black/[0.025] focus-within:bg-black/[0.03]">
+                                    <div className="w-8 h-8 rounded-full bg-forest/5 flex items-center justify-center shrink-0">
+                                        <FaClock className="text-sage text-sm" />
+                                    </div>
+                                    <div className="flex-1 min-w-0 text-left">
+                                        <label className="block text-[10px] font-bold tracking-[0.14em] text-stone-400 uppercase leading-none mb-1">
+                                            TIME
+                                        </label>
+                                        <DatePicker
+                                            selected={selectedTime}
+                                            onChange={(time) => setSelectedTime(time)}
+                                            showTimeSelect
+                                            showTimeSelectOnly
+                                            timeIntervals={30}
+                                            timeCaption="Time"
+                                            dateFormat="h:mm aa"
+                                            placeholderText="Add time"
+                                            className="w-full bg-transparent border-none text-[14px] font-semibold text-[#1D1D1F] placeholder-stone-400 p-0 cursor-pointer focus:outline-none"
+                                            wrapperClassName="w-full"
+                                            popperClassName="custom-datepicker-popper"
+                                        />
+                                    </div>
+                                </div>
+
+                                {/* Hairline Divider */}
+                                <div className="hidden lg:block w-px h-8 bg-black/[0.06]"></div>
 
                                 {/* GUESTS INPUT */}
-                                <div className="flex-1 relative flex items-center gap-3 px-3.5 py-3 rounded-2xl transition-all duration-200 hover:bg-black/[0.025] guest-dropdown-container">
+                                <div className="flex-1 min-w-0 relative flex items-center gap-3 px-3.5 py-3 rounded-2xl transition-all duration-200 hover:bg-black/[0.025] guest-dropdown-container">
                                     <div className="w-8 h-8 rounded-full bg-forest/5 flex items-center justify-center shrink-0">
                                         <FaUsers className="text-sage text-sm" />
                                     </div>

@@ -45,7 +45,7 @@ const Search = () => {
     const location = useLocation();
     const navigate = useNavigate();
 
-    const { from, to, date, seats } = location.state || {};
+    const { from, to, date, time, seats } = location.state || {};
 
     const [rides, setRides] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -98,7 +98,7 @@ const Search = () => {
             navigate("/login", {
                 state: {
                     redirect: "/search",
-                    searchState: location.state || { from, to, date, seats }
+                    searchState: location.state || { from, to, date, time, seats }
                 },
                 replace: true
             });
@@ -130,6 +130,11 @@ const Search = () => {
                     seats: seats || 1,
                 });
 
+                // Forward searchTime only for admin search-demand logging (does not filter rides)
+                if (time) {
+                    params.append("searchTime", time);
+                }
+
                 if (loggedInUserId) {
                     params.append("userId", loggedInUserId);
                 }
@@ -160,7 +165,7 @@ const Search = () => {
         };
 
         fetchRides();
-    }, [from, to, date, seats, navigate]);
+    }, [from, to, date, time, seats, navigate]);
 
     useEffect(() => {
         const enrichRides = async () => {

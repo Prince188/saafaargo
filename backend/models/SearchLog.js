@@ -31,6 +31,11 @@ const searchLogSchema = new mongoose.Schema(
             type: String,
             trim: true,
         },
+        travelTime: {
+            type: String,
+            trim: true,
+            default: "",
+        },
         seats: {
             type: Number,
             default: 1,
