@@ -1,80 +1,68 @@
 import { Link, useNavigate } from "react-router-dom";
-import { FiMap, FiArrowLeft, FiHome } from "react-icons/fi";
+import { FiArrowLeft, FiHome } from "react-icons/fi";
 
 const NotFound = () => {
     const navigate = useNavigate();
 
     return (
-        <div className="min-h-screen bg-gradient-hero font-inter flex items-center justify-center relative overflow-hidden">
-            {/* Animated background elements */}
-            <div className="absolute w-[300px] h-[300px] rounded-full bg-sage-light blur-[80px] opacity-40 -top-[100px] -right-[100px] animate-float pointer-events-none"></div>
-            <div className="absolute w-[300px] h-[300px] rounded-full bg-clay-light blur-[80px] opacity-40 -bottom-[100px] -left-[100px] animate-float-reverse pointer-events-none"></div>
-
-            {/* Subtle Road Illustration Background */}
-            <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-sage/30 to-transparent"></div>
-            <div className="absolute bottom-[2px] left-[10%] right-[10%] h-[1px] bg-gradient-to-r from-transparent via-sage/20 to-transparent"></div>
-            <div className="absolute bottom-[6px] left-[20%] right-[20%] h-[1px] bg-gradient-to-r from-transparent via-sage/10 to-transparent"></div>
-
-            <div className="relative z-10 max-w-[1000px] mx-auto px-xl m-3">
-                <div className="text-center">
-                    {/* Visual Icon Area */}
-                    <div className="mb-2xl">
-                        <div className=" justify-center gap-10 items-center flex">
-                            <div className="w-20 h-20 rounded-full bg-white/10 backdrop-blur-sm border-2 border-sage-soft flex items-center justify-center animate-float-slow">
-                                <FiMap className="w-12 h-12 text-sage" />
-                            </div>
-                            <h1 className="font-fraunces text-[120px] font-bold leading-none bg-gradient-primary bg-clip-text text-transparent animate-pulse-slow">
-                                404
-                            </h1>
-                        </div>
+        <div className="min-h-screen bg-[#F8FAF9] font-sans flex items-center justify-center relative overflow-hidden py-16 px-4">
+            <div className="max-w-[760px] mx-auto text-center relative z-10">
+                {/* Custom Flat SVG Detour Illustration */}
+                <div className="max-w-[320px] mx-auto mb-6 relative">
+                    <div className="font-hand text-[22px] text-forest -rotate-3 mb-1">
+                        wrong highway exit ↙
                     </div>
-
-                    {/* Text Content */}
-                    <h2 className="font-fraunces text-[clamp(24px,5vw,32px)] font-semibold text-forest mb-md">
-                        Looks like you've taken a wrong turn!
-                    </h2>
-                    <p className="text-base text-stone leading-relaxed max-w-[450px] mx-auto mb-2xl">
-                        The page you're looking for has moved to a new destination or never
-                        existed or under development. Don't worry, we'll help you get back on
-                        track.
-                    </p>
-
-                    {/* Navigation Buttons */}
-                    <div className="flex flex-col sm:flex-row gap-md justify-center mb-2xl">
-                        <button
-                            onClick={() => navigate(-1)}
-                            className="inline-flex items-center justify-center gap-2.5 bg-transparent text-forest px-6 py-3 rounded-full font-bold text-sm border-2 border-sage cursor-pointer transition-all duration-base hover:bg-sage hover:text-white hover:translate-y-[-2px] hover:gap-3"
-                        >
-                            <FiArrowLeft className="text-sm" />
-                            Go Back
-                        </button>
-                        <Link
-                            to={"/"}
-                            className="inline-flex items-center justify-center gap-2.5 bg-gradient-primary text-white px-6 py-3 rounded-full font-bold text-sm transition-all duration-base relative overflow-hidden group hover:translate-y-[-2px] hover:shadow-[0_8px_24px_rgba(26,58,46,0.3)] hover:gap-4"
-                        >
-                            <span className="absolute top-0 left-[-100%] w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-all duration-500 group-hover:left-full"></span>
-                            <FiHome className="text-sm" />
-                            Back to Home
-                        </Link>
+                    <div className="bg-[#ECF7F1] rounded-t-[140px] rounded-b-[28px] p-6 border border-forest/10 dot-grid-bg">
+                        <svg viewBox="0 0 280 150" className="w-full h-auto" aria-hidden="true">
+                            <path d="M10 120 Q 140 90 270 120" fill="none" stroke="#1A3A2E" strokeWidth="14" strokeLinecap="round" />
+                            <path d="M10 120 Q 140 90 270 120" fill="none" stroke="#FDE68A" strokeWidth="2.5" strokeDasharray="8 8" className="animate-dash-flow" />
+                            {/* Road Sign 404 */}
+                            <rect x="196" y="42" width="4" height="58" rx="2" fill="#1A3A2E" />
+                            <rect x="166" y="22" width="64" height="32" rx="8" fill="#FDE68A" stroke="#1A3A2E" strokeWidth="2.5" />
+                            <text x="198" y="43" textAnchor="middle" fill="#1A3A2E" fontWeight="bold" fontSize="15" fontFamily="Lexend, sans-serif">404</text>
+                            {/* Mini Car */}
+                            <g transform="translate(52, 74)">
+                                <path d="M8 20 L18 6 C20 3 25 2 30 2 L62 2 C68 2 72 4 75 8 L84 19 C88 20 90 23 90 27 L90 32 C90 34 88 36 86 36 L6 36 C4 36 2 34 2 32 L2 25 C2 22 5 20 8 20 Z" fill="#FFFFFF" stroke="#1A3A2E" strokeWidth="2.2" />
+                                <circle cx="22" cy="35" r="7" fill="#1F2937" />
+                                <circle cx="70" cy="35" r="7" fill="#1F2937" />
+                            </g>
+                        </svg>
                     </div>
+                </div>
 
-                    {/* Helpful Links */}
-                    <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-stone">
-                        <span>Need help?</span>
-                        <Link
-                            to={"/help"}
-                            className="text-sage font-semibold no-underline transition-all duration-base hover:text-forest"
-                        >
-                            Contact Support
-                        </Link>
-                        <span className="text-stone-light">•</span>
-                        <Link
-                            to={"/search"}
-                            className="text-sage font-semibold no-underline transition-all duration-base hover:text-forest"
-                        >
-                            Find a Ride
-                        </Link>
-                    </div>
+                <h1 className="font-display text-[clamp(28px,5vw,42px)] font-bold text-[#1D1D1F] tracking-[-0.03em] mb-3">
+                    Looks like you took a{" "}
+                    <span className="highlight-marker">wrong turn.</span>
+                </h1>
+                <p className="text-[16px] text-[#525853] leading-relaxed max-w-[460px] mx-auto mb-8">
+                    This page has moved or doesn't exist yet. Let's get you back onto your highway route.
+                </p>
+
+                <div className="flex flex-wrap gap-3 justify-center mb-8">
+                    <button
+                        onClick={() => navigate(-1)}
+                        className="inline-flex items-center justify-center gap-2 bg-white text-forest px-6 py-3 rounded-full font-semibold text-sm border border-forest/20 cursor-pointer transition-all hover:bg-[#ECF7F1]"
+                    >
+                        <FiArrowLeft className="text-sm" />
+                        Go Back
+                    </button>
+                    <Link
+                        to="/"
+                        className="inline-flex items-center justify-center gap-2 bg-forest text-white px-6 py-3 rounded-full font-semibold text-sm transition-all hover:bg-forest-light no-underline shadow-sm"
+                    >
+                        <FiHome className="text-sm" />
+                        Back to Home
+                    </Link>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-[#525853]">
+                    <Link to="/help" className="text-forest font-semibold no-underline hover:underline">
+                        Help & Support
+                    </Link>
+                    <span>•</span>
+                    <Link to="/search" className="text-forest font-semibold no-underline hover:underline">
+                        Find a Ride
+                    </Link>
                 </div>
             </div>
         </div>

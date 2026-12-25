@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from '../component/SEO';
+import JourneyFlowIllustration from '../component/illustrations/JourneyFlowIllustration';
 import {
     FaArrowRight,
     FaCar,
@@ -185,9 +186,10 @@ const HowWeWork = () => {
                         </div>
 
                         {/* Apple Display Headline */}
-                        <h1 className="text-[36px] sm:text-[52px] md:text-[66px] font-bold tracking-tight text-[#1D1D1F] leading-[1.08] mb-6">
-                            Ridesharing made simple,{' '}
-                            <span className="block mt-1 text-gradient-shimmer">
+                        <h1 className="font-display text-[36px] sm:text-[52px] md:text-[62px] font-bold tracking-tight text-[#1D1D1F] leading-[1.08] mb-6">
+                            Ridesharing made{' '}
+                            <span className="highlight-marker">human,</span>{' '}
+                            <span className="block mt-1 text-forest">
                                 secure, and seamless.
                             </span>
                         </h1>
@@ -224,7 +226,7 @@ const HowWeWork = () => {
                         </div>
 
                         {/* Action Quick Links */}
-                        <div className="flex items-center justify-center gap-4 text-xs font-semibold text-[#86868B]">
+                        <div className="flex items-center justify-center gap-4 text-xs font-semibold text-[#86868B] mb-10">
                             <span className="flex items-center gap-1.5">
                                 <FaCheckCircle className="text-emerald-600" />
                                 <span>Zero Surge Pricing</span>
@@ -239,6 +241,11 @@ const HowWeWork = () => {
                                 <FaCheckCircle className="text-emerald-600" />
                                 <span>UPI Direct Settlement</span>
                             </span>
+                        </div>
+
+                        {/* Interactive Journey Flow Illustration */}
+                        <div className="max-w-[780px] mx-auto text-left">
+                            <JourneyFlowIllustration mode={activeTab} />
                         </div>
                     </div>
                 </div>

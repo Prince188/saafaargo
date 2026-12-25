@@ -1120,3 +1120,35 @@ body {
   font-weight: 600 !important;
   color: #1A3A2E !important;
 }
+
+/* Human-friendly Editorial & Tactile Helpers (ResidentOne-inspired) */
+.highlight-marker {
+  background: linear-gradient(120deg, rgba(254, 240, 138, 0.72) 0%, rgba(253, 230, 138, 0.85) 100%);
+  padding: 0.05em 0.35em;
+  border-radius: 6px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.dot-grid-bg {
+  background-image: radial-gradient(rgba(26, 58, 46, 0.13) 1.2px, transparent 1.2px);
+  background-size: 16px 16px;
+}
+
+.paper-tape {
+  background: rgba(236, 224, 198, 0.82);
+  backdrop-filter: blur(2px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  border-left: 1px dashed rgba(180, 160, 120, 0.35);
+  border-right: 1px dashed rgba(180, 160, 120, 0.35);
+}
+
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.animate-dash-flow {
+  animation: dashFlow 1.4s linear infinite;
+}

@@ -10,6 +10,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import API from '../api/api';
 import { showError } from './../utils/toastConfig';
 import BlockedUserModal from '../component/BlockedUserModal';
+import AuthWelcomePanel from '../component/illustrations/AuthWelcomePanel';
 
 const LoginPage = () => {
     const [showPassword, setShowPassword] = useState(false);
@@ -73,10 +74,11 @@ const LoginPage = () => {
             <div className="absolute w-[450px] h-[450px] rounded-full bg-sage-light/30 blur-[120px] pointer-events-none -top-[100px] -right-[100px] animate-float"></div>
             <div className="absolute w-[400px] h-[400px] rounded-full bg-clay-light/20 blur-[120px] pointer-events-none -bottom-[100px] -left-[100px] animate-float-reverse"></div>
 
-            <div className="relative z-10 w-full max-w-[500px] mx-auto animate-fade-in-up">
-                
-                {/* Apple ID Style Frosted Glass Card */}
-                <div className="bg-white/90 backdrop-blur-2xl rounded-[32px] p-8 sm:p-10 shadow-[0_16px_48px_rgba(26,58,46,0.08)] border border-white/80 ring-1 ring-black/[0.04]">
+            <div className="relative z-10 w-full max-w-[960px] mx-auto animate-fade-in-up">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+                    <AuthWelcomePanel mode="login" />
+                    {/* Apple ID Style Frosted Glass Card */}
+                    <div className="bg-white/95 backdrop-blur-2xl rounded-[32px] p-8 sm:p-10 shadow-[0_16px_48px_rgba(26,58,46,0.08)] border border-white/80 ring-1 ring-black/[0.04]">
                     
                     {/* Header */}
                     <div className="text-center mb-8">
@@ -190,6 +192,7 @@ const LoginPage = () => {
                     <div className="flex items-center justify-center gap-1.5 pt-4 text-[11px] text-stone-400">
                         <FaShieldAlt className="text-sage text-[10px]" />
                         <span>Protected by 256-bit SSL encryption</span>
+                    </div>
                     </div>
                 </div>
             </div>

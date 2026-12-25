@@ -53,12 +53,14 @@ module.exports = {
         'radial-gradient-white': 'radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, transparent 70%)',
       },
 
-      // Custom fonts - Apple SF Pro Stack
+      // Custom fonts - Human-friendly Lexend + Figtree + Caveat Stack
       fontFamily: {
-        'sans': ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', '"SF Pro"', '"Helvetica Neue"', 'Inter', 'sans-serif'],
-        'sf': ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', '"SF Pro"', '"Helvetica Neue"', 'sans-serif'],
-        'inter': ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', '"SF Pro"', 'Inter', 'sans-serif'],
-        'fraunces': ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro"', '"Helvetica Neue"', 'sans-serif'],
+        'sans': ['"Figtree"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+        'display': ['"Lexend"', '"Figtree"', '-apple-system', 'sans-serif'],
+        'hand': ['"Caveat"', 'cursive'],
+        'sf': ['"Figtree"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        'inter': ['"Figtree"', '-apple-system', 'sans-serif'],
+        'fraunces': ['"Lexend"', '-apple-system', 'sans-serif'],
       },
 
       // Custom border radius - iOS Continuous Squircles

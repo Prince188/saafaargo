@@ -121,20 +121,19 @@ const ContactUs = () => {
 
                 {/* Header */}
                 <div className="text-center mb-10">
-                    <div className="inline-flex items-center gap-2 bg-white/80 backdrop-blur-md px-4 py-1.5 rounded-full mb-4 border border-[#e6e1d3]">
+                    <div className="inline-flex items-center gap-2 bg-white px-4 py-1.5 rounded-full mb-4 border border-[#e6e1d3] shadow-sm">
                         <FaEnvelope className="text-[#2f5a3d] text-xs" />
-                        <span className="text-[10px] font-bold tracking-[0.15em] text-forest uppercase">GET IN TOUCH</span>
+                        <span className="text-[10.5px] font-bold tracking-[0.15em] text-forest uppercase">GET IN TOUCH</span>
                     </div>
-                    <h1
-                        className="text-4xl lg:text-5xl font-semibold text-forest mb-4"
-                        style={{ fontFamily: '"Fraunces", serif' }}
-                    >
-                        Contact <span className="italic text-[#2f5a3d]">Us</span>
+                    <h1 className="font-display text-4xl lg:text-5xl font-bold text-[#1D1D1F] tracking-tight mb-3">
+                        Contact <span className="highlight-marker">Us</span>
                     </h1>
-                    <p className="text-[#5a6358] text-lg max-w-md mx-auto">
-                        Have questions, feedback, or facing issues?
-                        Our team is here to help you.
+                    <p className="text-[#525853] text-[16px] max-w-md mx-auto">
+                        Have questions, feedback, or facing issues? Our team is here to help you.
                     </p>
+                    <span className="inline-block font-hand text-[21px] text-forest mt-2 -rotate-1">
+                        usually replies within a couple of hours ✓
+                    </span>
                 </div>
 
                 {/* Form */}

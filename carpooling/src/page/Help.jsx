@@ -1,29 +1,23 @@
 import SEO from '../component/SEO';
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
     FaArrowRight,
     FaQuestionCircle,
-    FaBook,
-    FaEnvelope,
-    FaPhone,
-    FaComments,
     FaSearch,
-    FaTicketAlt,
     FaUserCircle,
     FaShieldAlt,
     FaCar,
     FaCreditCard,
-    FaStar,
-    FaUsers
 } from 'react-icons/fa';
-import { MdSupportAgent, MdEmail, MdChat, MdHelpCenter } from 'react-icons/md';
+import { MdSupportAgent } from 'react-icons/md';
 
 const Help = () => {
+    const [searchQuery, setSearchQuery] = useState('');
     const helpCategories = [
         {
             title: "Getting Started",
-            icon: FaRocket,
+            icon: FaCar,
             questions: ["How to create an account?", "How to offer a ride?", "How to book a ride?"],
             color: "from-sage to-forest"
         },
@@ -74,6 +68,13 @@ const Help = () => {
         }
     ];
 
+    const filteredFaqs = faqs.filter(
+        (faq) =>
+            !searchQuery.trim() ||
+            faq.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            faq.answer.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
     return (
         <>
             <SEO
@@ -82,42 +83,55 @@ const Help = () => {
                 keywords="SafarGo help, carpooling FAQs, rideshare support, travel assistance"
                 canonical="/help"
             />
-        <div className="font-inter bg-off-white text-charcoal">
+        <div className="font-sans bg-[#F8FAF9] text-charcoal">
             {/* Hero Section */}
-            {/* Hero Section */}
-            <section className="relative min-h-screen flex items-center overflow-hidden isolate">
-                {/* Background elements */}
-                <div className="absolute inset-0 bg-gradient-hero -z-20"></div>
-                <div className="absolute inset-0 bg-radial-gradient-custom -z-10"></div>
-                <div className="absolute w-[300px] h-[300px] rounded-full bg-sage-light blur-[80px] opacity-40 -top-[100px] -right-[100px] animate-float -z-10"></div>
-                <div className="absolute w-[300px] h-[300px] rounded-full bg-clay-light blur-[80px] opacity-40 -bottom-[100px] -left-[100px] animate-float-reverse -z-10"></div>
+            <section className="relative py-14 md:py-20 overflow-hidden isolate bg-[#FDFBF7] border-b border-black/[0.05]">
+                <div className="container mx-auto max-w-[1140px] px-4 sm:px-6 lg:px-8">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                        <div className="lg:col-span-7 text-center lg:text-left">
+                            <div className="inline-flex items-center gap-2.5 bg-white px-4 py-1.5 rounded-full mb-5 border border-black/[0.06] shadow-sm">
+                                <span className="w-2 h-2 bg-forest rounded-full animate-pulse"></span>
+                                <span className="text-[11px] font-bold tracking-[0.15em] text-forest uppercase">HELP & SUPPORT</span>
+                            </div>
 
-                <div className="container mx-auto max-w-[1280px] px-lg lg:px-lg py-sm">
-                    <div className="relative z-20 max-w-[900px] mx-auto text-center pt-4xl pb-4xl">
-                        <div className="inline-flex items-center gap-3 bg-white/80 backdrop-blur-md px-5 py-2 rounded-full mb-xl border border-forest/10 shadow-sm animate-fade-in-up">
-                            <span className="w-2 h-2 bg-forest rounded-full animate-pulse"></span>
-                            <span className="text-[11px] font-bold tracking-[0.15em] text-forest uppercase">HELP & SUPPORT</span>
+                            <h1 className="font-display text-[clamp(34px,5vw,56px)] font-bold leading-[1.08] tracking-[-0.03em] mb-4 text-[#1D1D1F]">
+                                How can we{" "}
+                                <span className="highlight-marker">help you</span> today?
+                            </h1>
+
+                            <p className="text-[16.5px] leading-relaxed text-[#525853] max-w-[560px] mx-auto lg:mx-0 mb-7">
+                                Find quick answers on booking, verification, and fuel splitting — or reach a real human on our support team.
+                            </p>
+
+                            {/* Interactive Search Bar */}
+                            <div className="max-w-[520px] mx-auto lg:mx-0">
+                                <div className="relative">
+                                    <FaSearch className="absolute left-5 top-1/2 -translate-y-1/2 text-stone-400" />
+                                    <input
+                                        type="text"
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        placeholder="Search FAQs (e.g. refund, verified, luggage)..."
+                                        className="w-full pl-12 pr-5 py-3.5 rounded-full bg-white border border-black/[0.08] focus:border-forest focus:ring-2 focus:ring-forest/15 outline-none transition-all text-[#1D1D1F] shadow-sm text-[14.5px]"
+                                    />
+                                </div>
+                            </div>
                         </div>
 
-                        <h1 className="font-fraunces text-[clamp(48px,8vw,80px)] font-semibold leading-[1.1] tracking-[-0.02em] mb-lg text-forest animate-fade-in-up-delay">
-                            How can we{" "}
-                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-sage to-forest">help you?</span>
-                        </h1>
-
-                        <p className="text-lg leading-relaxed text-stone max-w-[600px] mx-auto mb-2xl animate-fade-in-up-delay">
-                            Find answers to common questions, get support, or reach out to our team.
-                            We're here to make your Safar experience smooth and enjoyable.
-                        </p>
-
-                        {/* Search Bar */}
-                        <div className="max-w-[500px] mx-auto animate-fade-in-up-delay">
-                            <div className="relative">
-                                <FaSearch className="absolute left-5 top-1/2 -translate-y-1/2 text-stone-light" />
-                                <input
-                                    type="text"
-                                    placeholder="Search for help articles..."
-                                    className="w-full pl-12 pr-5 py-4 rounded-full bg-white border border-sage-15 focus:border-sage focus:ring-2 focus:ring-sage/20 outline-none transition-all text-stone shadow-sm"
-                                />
+                        {/* Friendly SVG Support Illustration */}
+                        <div className="lg:col-span-5 flex flex-col items-center">
+                            <span className="font-hand text-[21px] text-forest -rotate-2 mb-1">
+                                real humans, no endless bots ↙
+                            </span>
+                            <div className="w-full max-w-[340px] bg-[#ECF7F1] rounded-t-[150px] rounded-b-[28px] p-6 border border-forest/10 dot-grid-bg">
+                                <svg viewBox="0 0 260 150" className="w-full h-auto" aria-hidden="true">
+                                    <rect x="35" y="24" width="140" height="44" rx="14" fill="#FFFFFF" stroke="#1A3A2E" strokeWidth="2" />
+                                    <line x1="52" y1="40" x2="145" y2="40" stroke="#1A3A2E" strokeWidth="3" strokeLinecap="round" />
+                                    <line x1="52" y1="52" x2="115" y2="52" stroke="#7A9B7A" strokeWidth="3" strokeLinecap="round" />
+                                    <rect x="85" y="82" width="140" height="44" rx="14" fill="#055035" />
+                                    <line x1="102" y1="98" x2="195" y2="98" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" />
+                                    <line x1="102" y1="110" x2="165" y2="110" stroke="#FDE68A" strokeWidth="3" strokeLinecap="round" />
+                                </svg>
                             </div>
                         </div>
                     </div>
@@ -185,7 +199,7 @@ const Help = () => {
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-4xl mx-auto">
-                        {faqs.map((faq, index) => (
+                        {filteredFaqs.map((faq, index) => (
                             <div
                                 key={index}
                                 className="bg-white rounded-2xl p-6 shadow-sm border border-sage-10 hover:shadow-md transition-all duration-300 group"

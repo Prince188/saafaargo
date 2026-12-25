@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import SEO from '../component/SEO';
+import IndiaCorridorsIllustration from '../component/illustrations/IndiaCorridorsIllustration';
 import {
     FaArrowRight,
     FaCar,
@@ -177,10 +178,10 @@ const AboutUs = () => {
                         </div>
 
                         {/* Apple Display Headline */}
-                        <h1 className="text-[38px] sm:text-[54px] md:text-[68px] font-bold tracking-tight text-[#1D1D1F] leading-[1.08] mb-6">
+                        <h1 className="font-display text-[38px] sm:text-[52px] md:text-[64px] font-bold tracking-tight text-[#1D1D1F] leading-[1.08] mb-6">
                             Transforming Indian Highway Travel,{' '}
-                            <span className="block mt-1 text-gradient-shimmer">
-                                one shared seat at a time.
+                            <span className="block mt-1">
+                                <span className="highlight-marker">one shared seat</span> at a time.
                             </span>
                         </h1>
 
@@ -210,9 +211,14 @@ const AboutUs = () => {
                         </div>
 
                         {/* Trust Micro-Pill */}
-                        <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#86868B] uppercase">
+                        <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-[#86868B] uppercase mb-10">
                             <FaHeart className="text-[#C4A484] text-xs animate-heartbeat" />
                             <span>Trusted by commuters across 40+ highway corridors</span>
+                        </div>
+
+                        {/* Interactive India Corridors Illustration */}
+                        <div className="max-w-[780px] mx-auto text-left">
+                            <IndiaCorridorsIllustration onSearchRoute={handleRouteClick} />
                         </div>
                     </div>
                 </div>

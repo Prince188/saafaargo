@@ -88,25 +88,25 @@ const Navbar = () => {
 
     return (
         <>
-            <header
-                className={`sticky top-0 left-0 right-0 z-[1000] bg-[#FDFBF7] border-b transition-shadow duration-200 ${
-                    scrolled
-                        ? "border-[#E3DDD1] shadow-[0_2px_12px_rgba(26,58,46,0.06)]"
-                        : "border-[#EDE8DF]"
-                }`}
-            >
-                <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+            <header className="sticky top-0 left-0 right-0 z-[1000] px-3 sm:px-6 pt-2.5 pb-1 bg-transparent pointer-events-none">
+                <div
+                    className={`pointer-events-auto max-w-[1220px] mx-auto px-4 sm:px-6 h-14 sm:h-16 rounded-full bg-white/92 backdrop-blur-xl border transition-all duration-200 flex items-center justify-between gap-6 ${
+                        scrolled
+                            ? "border-black/[0.08] shadow-[0_10px_30px_rgba(26,58,46,0.10)]"
+                            : "border-black/[0.06] shadow-[0_4px_16px_rgba(26,58,46,0.05)]"
+                    }`}
+                >
                     {/* LEFT: LOGO + TEXT NAVIGATION */}
                     <div className="flex items-center gap-8 lg:gap-10">
                         <Link
                             to="/"
-                            className="flex items-center shrink-0 no-underline focus:outline-none"
+                            className="flex items-center gap-2.5 shrink-0 no-underline focus:outline-none"
                             aria-label="SafarGo home"
                         >
                             <img
                                 src="/logo.png"
                                 alt="SafarGo"
-                                className="h-8 sm:h-9 w-auto object-contain"
+                                className="h-7 sm:h-8 w-auto object-contain"
                             />
                         </Link>
 
@@ -117,7 +117,7 @@ const Navbar = () => {
                                     <Link
                                         key={item.to}
                                         to={item.to}
-                                        className={`relative py-5 text-[14px] transition-colors duration-150 no-underline ${
+                                        className={`relative py-2 px-1 text-[14px] transition-colors duration-150 no-underline font-display ${
                                             active
                                                 ? "text-forest font-semibold"
                                                 : "text-[#525853] font-medium hover:text-forest"
@@ -125,7 +125,7 @@ const Navbar = () => {
                                     >
                                         <span>{item.label}</span>
                                         {active && (
-                                            <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-forest rounded-full" />
+                                            <span className="absolute -bottom-0.5 left-0 right-0 h-[2px] bg-forest rounded-full" />
                                         )}
                                     </Link>
                                 );
@@ -137,10 +137,10 @@ const Navbar = () => {
                     <div className="flex items-center gap-2.5 sm:gap-3">
                         <Link
                             to="/offer-ride"
-                            className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-[13.5px] font-semibold transition-colors duration-150 no-underline ${
+                            className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-full text-[13.5px] font-semibold transition-all duration-150 no-underline ${
                                 user
-                                    ? "bg-forest text-white hover:bg-forest-light"
-                                    : "bg-[#F5F2EB] text-forest hover:bg-[#EBE5D9] border border-[#E3DDD1]"
+                                    ? "bg-forest text-white hover:bg-forest-light shadow-sm"
+                                    : "bg-[#ECF7F1] text-forest hover:bg-[#DCF1E5] border border-forest/15"
                             }`}
                         >
                             <FaPlus className="text-[10px]" />
