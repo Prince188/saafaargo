@@ -131,6 +131,14 @@ const User = () => {
   }, [limit]);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearchTerm(searchInput);
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
     fetchUsers(1, searchTerm);
   }, [fetchUsers, searchTerm]);
 

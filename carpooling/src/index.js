@@ -3,20 +3,33 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
+import ErrorBoundary from './component/ErrorBoundary';
+import { initGlobalCrashHandlers } from './utils/crashReporter';
+import { registerServiceWorker } from './utils/serviceWorkerRegistration';
 
 import { BrowserRouter } from "react-router-dom";
-import { AuthProvider } from "./utils/AuthContext"; // ⚠️ adjust path if needed
+import { AuthProvider } from "./utils/AuthContext";
+
+initGlobalCrashHandlers();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 
 root.render(
   <React.StrictMode>
-    <AuthProvider>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </AuthProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 );
 
-reportWebVitals();
+registerServiceWorker();
+
+reportWebVitals((metric) => {
+  if (process.env.NODE_ENV === 'development') {
+    console.debug('[WebVitals]', metric.name, Math.round(metric.value));
+  }
+});

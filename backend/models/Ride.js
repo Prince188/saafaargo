@@ -141,4 +141,14 @@ const rideSchema = new mongoose.Schema({
 
 }, { timestamps: true });
 
+rideSchema.index({ status: 1, date: 1, time: 1 });
+rideSchema.index({ user: 1, createdAt: -1 });
+rideSchema.index({ status: 1, createdAt: -1 });
+rideSchema.index({
+    "pickup.displayName": "text",
+    "pickup.address": "text",
+    "destination.displayName": "text",
+    "destination.address": "text",
+});
+
 module.exports = mongoose.model("Ride", rideSchema);

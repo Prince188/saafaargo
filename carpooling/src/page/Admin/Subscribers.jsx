@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
+import API from "../../api/api";
 import {
     FaEnvelope,
     FaUsers,
@@ -27,9 +27,7 @@ const Subscribers = () => {
     const fetchSubscribers = async () => {
         try {
             setLoading(true);
-            const res = await axios.get(
-                `${process.env.REACT_APP_API_URL}/newsletter`
-            );
+            const res = await API.get("/newsletter");
             setSubscribers(res.data.subscribers);
             setFilteredSubscribers(res.data.subscribers);
         } catch (error) {
@@ -63,9 +61,7 @@ const Subscribers = () => {
         if (!confirmDelete) return;
 
         try {
-            await axios.delete(
-                `${process.env.REACT_APP_API_URL}/newsletter/${id}`
-            );
+            await API.delete(`/newsletter/${id}`);
             setSubscribers(subscribers.filter(sub => sub._id !== id));
             showSuccess("Subscriber removed successfully!");
         } catch (error) {

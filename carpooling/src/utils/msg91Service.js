@@ -9,8 +9,8 @@
  *   window.verifyOtp(otp, onSuccess, onFailure)           // data.message contains the access token
  */
 
-const MSG91_WIDGET_ID = process.env.REACT_APP_MSG91_WIDGET_ID || "3668796e4655373134323237";
-const MSG91_TOKEN_AUTH = process.env.REACT_APP_MSG91_TOKEN_AUTH || "564339T7fRIy1e6a8d9cf6P1";
+const MSG91_WIDGET_ID = process.env.REACT_APP_MSG91_WIDGET_ID || "";
+const MSG91_TOKEN_AUTH = process.env.REACT_APP_MSG91_TOKEN_AUTH || "";
 
 const MSG91_SCRIPT_URLS = [
     'https://verify.msg91.com/otp-provider.js',

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import SEO from "../component/SEO";
+import { optimizeImageUrl } from "../utils/imageUrl";
 import {
     FaArrowRight,
     FaStar,
@@ -802,12 +803,16 @@ const Search = () => {
                                                 <div className="relative shrink-0">
                                                     <img
                                                         src={
-                                                            ride.user?.profilePic ||
+                                                            optimizeImageUrl(ride.user?.profilePic, 160) ||
                                                             `https://ui-avatars.com/api/?name=${encodeURIComponent(
                                                                 driverFullName
                                                             )}&background=1A3A2E&color=fff&rounded=true&size=80&bold=true`
                                                         }
                                                         alt={driverFullName}
+                                                        width="56"
+                                                        height="56"
+                                                        loading="lazy"
+                                                        decoding="async"
                                                         className="w-13 h-13 sm:w-14 sm:h-14 rounded-[20px] object-cover border border-black/[0.08] shadow-[0_2px_8px_rgba(0,0,0,0.06)]"
                                                     />
                                                     <span

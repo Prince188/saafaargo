@@ -1,7 +1,8 @@
 const fs = require("fs");
-const path = require("path");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { createCircuitBreaker } = require("./circuitBreaker");
+const logger = require("./logger");
 
 // Firebase service account JSON path.
 // Override with FCM_SERVICE_ACCOUNT in .env, defaults to ./firebase-service-account.json
@@ -57,10 +58,11 @@ async function getAccessToken() {
     form.set("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer");
     form.set("assertion", signedJwt);
 
-    const response = await fetch("https://oauth2.googleapis.com/token", {
+    const response = await oauthFetchWithBreaker("https://oauth2.googleapis.com/token", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: form.toString(),
+        signal: AbortSignal.timeout(10000),
     });
 
     if (!response.ok) {
@@ -75,9 +77,79 @@ async function getAccessToken() {
     return accessToken;
 }
 
-// Send a single push notification to one device token via FCM HTTP v1 API.
+const oauthFetchWithBreaker = createCircuitBreaker(
+    "fcm_oauth",
+    (url, opts) => fetch(url, opts),
+    { failureThreshold: 5, cooldownMs: 30000, timeoutMs: 11000 }
+);
+
+const expoPushWithBreaker = createCircuitBreaker(
+    "expo_push",
+    (url, opts) => fetch(url, opts),
+    { failureThreshold: 5, cooldownMs: 30000, timeoutMs: 11000 }
+);
+
+const fcmPushWithBreaker = createCircuitBreaker(
+    "fcm_v1_push",
+    (url, opts) => fetch(url, opts),
+    { failureThreshold: 5, cooldownMs: 30000, timeoutMs: 11000 }
+);
+
+const EXPO_PUSH_REGEX = /^Expo(nent)?PushToken\[[^\]]+\]$/;
+
+function isExpoPushToken(token) {
+    return typeof token === "string" && EXPO_PUSH_REGEX.test(token.trim());
+}
+
+// Send a single push notification to an Expo push token via Expo Push API.
+// Returns { invalid: true } when the device token is permanently unregistered.
+async function sendExpoPush(token, { title, body, data }) {
+    const response = await expoPushWithBreaker("https://exp.host/--/api/v2/push/send", {
+        method: "POST",
+        headers: {
+            Accept: "application/json",
+            "Accept-Encoding": "gzip, deflate",
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+            to: token.trim(),
+            title,
+            body,
+            data: data || {},
+            sound: "default",
+            priority: "high",
+        }),
+        signal: AbortSignal.timeout(10000),
+    });
+
+    const text = await response.text();
+    if (!response.ok) {
+        console.error(`[ExpoPush] Send failed (${response.status}):`, text);
+        return { invalid: false };
+    }
+
+    try {
+        const parsed = JSON.parse(text);
+        const ticket = Array.isArray(parsed?.data) ? parsed.data[0] : parsed?.data;
+        if (ticket?.status === "error") {
+            console.error(`[ExpoPush] Ticket error:`, ticket.message || ticket);
+            if (ticket?.details?.error === "DeviceNotRegistered") {
+                return { invalid: true };
+            }
+        }
+    } catch {
+        // Non-JSON response ignored after HTTP 200.
+    }
+    return { invalid: false };
+}
+
+// Send a single push notification to one device token (Expo Push or FCM HTTP v1).
 async function sendPush(token, { title, body, data }) {
-    if (!token || typeof token !== "string" || !token.trim()) return;
+    if (!token || typeof token !== "string" || !token.trim()) return { invalid: false };
+
+    if (isExpoPushToken(token)) {
+        return sendExpoPush(token, { title, body, data });
+    }
 
     const sa = loadServiceAccount();
     const auth = await getAccessToken();
@@ -90,7 +162,7 @@ async function sendPush(token, { title, body, data }) {
         },
     };
 
-    const response = await fetch(
+    const response = await fcmPushWithBreaker(
         `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
         {
             method: "POST",
@@ -99,15 +171,21 @@ async function sendPush(token, { title, body, data }) {
                 "Content-Type": "application/json",
             },
             body: JSON.stringify(message),
+            signal: AbortSignal.timeout(10000),
         }
     );
 
     if (!response.ok) {
-        console.error(`[FCM] Send failed (${response.status}):`, await response.text());
+        const errorBody = await response.text();
+        console.error(`[FCM] Send failed (${response.status}):`, errorBody);
+        if (response.status === 404 || errorBody.includes("UNREGISTERED")) {
+            return { invalid: true };
+        }
     }
+    return { invalid: false };
 }
 
-// Push a notification to every registered device of a user.
+// Push a notification to every registered device of a user and prune dead tokens.
 // Callers are responsible for creating the in-app Notification record.
 async function notifyUser(userId, { type, title, body, rideId }) {
     if (!userId) return;
@@ -126,12 +204,23 @@ async function notifyUser(userId, { type, title, body, rideId }) {
         rideId: rideId ? String(rideId) : "",
     };
 
+    const staleTokens = [];
     for (const token of tokens) {
         try {
-            await sendPush(token, { title, body, data });
+            const result = await sendPush(token, { title, body, data });
+            if (result?.invalid) {
+                staleTokens.push(token);
+            }
         } catch (err) {
             console.error("[FCM] Push error:", err.message);
         }
+    }
+
+    if (staleTokens.length > 0) {
+        await User.updateOne(
+            { _id: userId },
+            { $pull: { deviceToken: { $in: staleTokens } } }
+        ).catch(() => {});
     }
 }
 

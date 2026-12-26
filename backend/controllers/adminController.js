@@ -4,6 +4,10 @@ const Booking = require("../models/Booking");
 const Newsletter = require("../models/Newsletter");
 const Contact = require("../models/Contact");
 const SearchLog = require("../models/SearchLog");
+const DeadLetterJob = require("../models/DeadLetterJob");
+const { getAnalyticsReadPreference } = require("../config/db");
+const { enqueue, getDeadLetterMemory } = require("../util/queue");
+const { escapeRegex } = require("../middleware/sanitize");
 
 const extractCity = (displayName) => {
     if (!displayName) return null;
@@ -133,13 +137,13 @@ exports.getAdminDashboard = async (req, res) => {
 
         const seatsBookedResult = await Booking.aggregate([
             { $group: { _id: null, total: { $sum: "$seatsBooked" } } }
-        ]);
+        ]).read(getAnalyticsReadPreference());
         const seatsBooked = seatsBookedResult[0]?.total || 0;
 
         const allRides = await Ride.find(
             { "destination.displayName": { $ne: null, $ne: "" } },
             { "destination.displayName": 1 }
-        ).lean();
+        ).read(getAnalyticsReadPreference()).lean();
 
         const cityCount = {};
         for (const ride of allRides) {
@@ -313,10 +317,10 @@ exports.getRecentActivities = async (req, res) => {
 
 exports.getSearchAnalytics = async (req, res) => {
     try {
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 15;
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 15));
         const skip = (page - 1) * limit;
-        const search = req.query.search ? req.query.search.trim() : "";
+        const search = req.query.search ? escapeRegex(String(req.query.search).trim()) : "";
         const filter = req.query.filter || "all"; // all, zero_results, has_results
 
         const todayStart = new Date();
@@ -345,6 +349,7 @@ exports.getSearchAnalytics = async (req, res) => {
             SearchLog.countDocuments({ resultsCount: 0 }),
             SearchLog.countDocuments(query),
             SearchLog.find(query)
+                .read(getAnalyticsReadPreference())
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit)
@@ -400,6 +405,37 @@ exports.getSearchAnalytics = async (req, res) => {
         });
     } catch (error) {
         console.error("getSearchAnalytics error:", error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+exports.getDeadLetterJobs = async (_req, res) => {
+    try {
+        const dbJobs = await DeadLetterJob.find().sort({ createdAt: -1 }).limit(50).lean();
+        res.json({
+            success: true,
+            jobs: dbJobs.length > 0 ? dbJobs : getDeadLetterMemory(),
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+exports.retryDeadLetterJob = async (req, res) => {
+    try {
+        const job = await DeadLetterJob.findById(req.params.id);
+        if (!job) {
+            return res.status(404).json({ success: false, message: "Dead-letter job not found" });
+        }
+        try {
+            enqueue(job.jobName, null, job.payload);
+            job.status = "requeued";
+            await job.save();
+            return res.json({ success: true, message: "Job requeued", job });
+        } catch (err) {
+            return res.status(400).json({ success: false, message: err.message });
+        }
+    } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }
 };

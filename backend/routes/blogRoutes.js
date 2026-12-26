@@ -1,5 +1,7 @@
 const express = require("express");
 const router = express.Router();
+const authMiddleware = require("../middleware/authMiddleware");
+const adminMiddleware = require("../middleware/adminMiddleware");
 
 const {
     createBlog,
@@ -14,10 +16,10 @@ const {
 const uploadBlogImageMiddleware = require("../middleware/blogUpload");
 
 // Upload Image
-router.post("/upload-image", uploadBlogImageMiddleware, uploadBlogImage);
+router.post("/upload-image", authMiddleware, adminMiddleware, uploadBlogImageMiddleware, uploadBlogImage);
 
 // Create
-router.post("/", createBlog);
+router.post("/", authMiddleware, adminMiddleware, createBlog);
 
 // Get all
 router.get("/", getBlogs);
@@ -31,9 +33,9 @@ router.get("/", getBlogs);
 router.get("/id/:id", getBlogById);
 
 // Update
-router.put("/:id", updateBlog);
+router.put("/:id", authMiddleware, adminMiddleware, updateBlog);
 
 // Delete
-router.delete("/:id", deleteBlog);
+router.delete("/:id", authMiddleware, adminMiddleware, deleteBlog);
 
 module.exports = router;

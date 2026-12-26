@@ -39,4 +39,7 @@ const blogSchema = new mongoose.Schema(
 }
 );
 
+blogSchema.index({ createdAt: -1 });
+blogSchema.index({ title: "text", content: "text", tags: "text" });
+
 module.exports = mongoose.model("Blog", blogSchema);

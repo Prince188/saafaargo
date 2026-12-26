@@ -41,8 +41,17 @@ const SearchDemand = () => {
     });
 
     const [searchTerm, setSearchTerm] = useState("");
+    const [debouncedSearch, setDebouncedSearch] = useState("");
     const [activeFilter, setActiveFilter] = useState("all"); // all, zero_results, has_results
     const [page, setPage] = useState(1);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(searchTerm);
+            setPage(1);
+        }, 350);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
 
     const openGmailCompose = (email, name, fromCity, toCity, travelDate, travelTime) => {
         if (!email) return;
@@ -58,7 +67,7 @@ const SearchDemand = () => {
             const params = new URLSearchParams({
                 page: pageNumber,
                 limit: 15,
-                search: searchTerm,
+                search: debouncedSearch,
                 filter: activeFilter
             });
 
@@ -86,7 +95,7 @@ const SearchDemand = () => {
         } finally {
             setLoading(false);
         }
-    }, [searchTerm, activeFilter]);
+    }, [debouncedSearch, activeFilter]);
 
     useEffect(() => {
         fetchSearchData(page);

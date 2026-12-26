@@ -3,13 +3,10 @@ const jwt = require("jsonwebtoken");
 module.exports = (req, res, next) => {
     try {
         const authHeader = req.header("Authorization");
-        if (!authHeader) {
-            return next();
-        }
-
-        const token = authHeader.startsWith("Bearer ")
-            ? authHeader.split(" ")[1]
-            : authHeader;
+        const headerToken = authHeader
+            ? (authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1] : authHeader)
+            : null;
+        const token = headerToken || req.cookies?.token;
 
         if (!token || token === "null" || token === "undefined") {
             return next();

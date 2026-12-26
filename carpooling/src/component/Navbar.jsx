@@ -106,6 +106,9 @@ const Navbar = () => {
                             <img
                                 src="/logo.png"
                                 alt="SafarGo"
+                                width="112"
+                                height="32"
+                                decoding="async"
                                 className="h-7 sm:h-8 w-auto object-contain"
                             />
                         </Link>
@@ -171,7 +174,7 @@ const Navbar = () => {
                                 >
                                     <div className="relative w-7 h-7 rounded-full overflow-hidden bg-forest text-white flex items-center justify-center shrink-0">
                                         {user.profilePic ? (
-                                            <img src={user.profilePic} alt="" className="w-full h-full object-cover" />
+                                            <img src={user.profilePic} alt="" width="28" height="28" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                                         ) : (
                                             <span className="text-[11px] font-bold tracking-tight">{getInitials()}</span>
                                         )}
@@ -295,7 +298,7 @@ const Navbar = () => {
                                             <div className="flex items-center gap-3 min-w-0">
                                                 <div className="w-8 h-8 rounded-full bg-forest text-white flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
                                                     {user.profilePic ? (
-                                                        <img src={user.profilePic} alt="" className="w-full h-full object-cover" />
+                                                        <img src={user.profilePic} alt="" width="28" height="28" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                                                     ) : (
                                                         getInitials()
                                                     )}

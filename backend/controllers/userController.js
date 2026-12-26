@@ -2,6 +2,7 @@ const User = require("../models/User");
 const Ride = require("../models/Ride");
 const Booking = require("../models/Booking");
 const Report = require("../models/Report");
+const { escapeRegex } = require("../middleware/sanitize");
 
 // Parse the emergencyContacts form field. The app sends it as a JSON string
 // inside the multipart profile update, so it needs JSON.parse() before saving.
@@ -126,19 +127,22 @@ exports.getAllUsers = async (req, res) => {
     try {
         let { page = 1, limit = 10, search = "" } = req.query;
 
-        page = parseInt(page);
-        limit = parseInt(limit);
+        page = Math.max(1, parseInt(page) || 1);
+        limit = Math.min(100, Math.max(1, parseInt(limit) || 10));
 
         const skip = (page - 1) * limit;
+        const safeSearch = escapeRegex(String(search).trim());
 
-        const query = {
-            $or: [
-                { firstName: { $regex: search, $options: "i" } },
-                { lastName: { $regex: search, $options: "i" } },
-                { email: { $regex: search, $options: "i" } },
-                { role: { $regex: search, $options: "i" } },
-            ],
-        };
+        const query = safeSearch
+            ? {
+                  $or: [
+                      { firstName: { $regex: safeSearch, $options: "i" } },
+                      { lastName: { $regex: safeSearch, $options: "i" } },
+                      { email: { $regex: safeSearch, $options: "i" } },
+                      { role: { $regex: safeSearch, $options: "i" } },
+                  ],
+              }
+            : {};
 
         const users = await User.find(query)
             .select("-password")

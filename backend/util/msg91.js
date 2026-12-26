@@ -4,7 +4,29 @@
 // that token server-side and get back the verified mobile number, so we
 // never have to trust a mobile number coming from the client.
 
+const { createCircuitBreaker } = require("./circuitBreaker");
+const logger = require("./logger");
+
 const VERIFY_URL = "https://control.msg91.com/api/v5/widget/verifyAccessToken";
+
+const callMsg91WithBreaker = createCircuitBreaker(
+    "msg91_verify",
+    async (authKey, accessToken) => {
+        return await fetch(VERIFY_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify({
+                authkey: authKey,
+                "access-token": accessToken,
+            }),
+            signal: AbortSignal.timeout(10000),
+        });
+    },
+    { failureThreshold: 5, cooldownMs: 30000, timeoutMs: 11000 }
+);
 
 async function verifyWidgetAccessToken(accessToken) {
     const authKey = process.env.MSG91_AUTH_KEY;
@@ -20,19 +42,9 @@ async function verifyWidgetAccessToken(accessToken) {
     let response;
 
     try {
-        response = await fetch(VERIFY_URL, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Accept: "application/json"
-            },
-            body: JSON.stringify({
-                authkey: authKey,
-                "access-token": accessToken
-            })
-        });
+        response = await callMsg91WithBreaker(authKey, accessToken);
     } catch (err) {
-        console.error("MSG91 verifyAccessToken request failed:", err.message);
+        logger.error("msg91_request_failed", { error: err.message });
         return { success: false, message: "OTP verification service unavailable" };
     }
 

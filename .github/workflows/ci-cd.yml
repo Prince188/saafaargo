@@ -1,0 +1,66 @@
+name: CI, Deploy & Healthcheck Auto-Rollback
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Backend dependencies & integration tests
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+
+      - name: Web dependencies, tests & production build
+        working-directory: carpooling
+        env:
+          CI: "false"
+        run: |
+          npm ci
+          CI=true npm test -- --watchAll=false
+          npm run build
+          npx playwright --version
+
+  deploy-verify-or-rollback:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger deploy hook (if configured)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+          else
+            echo "RENDER_DEPLOY_HOOK_URL secret not set; skipping remote trigger."
+          fi
+
+      - name: Verify live /health and /ready or trigger rollback
+        env:
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+          RENDER_ROLLBACK_HOOK_URL: ${{ secrets.RENDER_ROLLBACK_HOOK_URL }}
+        run: |
+          if [ -z "$HEALTHCHECK_URL" ]; then
+            echo "HEALTHCHECK_URL secret not set; skipping live verification."
+            exit 0
+          fi
+          sleep 20
+          if ! curl -fsS --max-time 10 "$HEALTHCHECK_URL"; then
+            echo "Post-deploy health check failed! Triggering rollback..."
+            if [ -n "$RENDER_ROLLBACK_HOOK_URL" ]; then
+              curl -fsS -X POST "$RENDER_ROLLBACK_HOOK_URL"
+            fi
+            exit 1
+          fi

@@ -1,7 +1,11 @@
 const express = require("express");
 const router = express.Router();
 const authMiddleware = require("../middleware/authMiddleware");
+const adminMiddleware = require("../middleware/adminMiddleware");
 const optionalAuthMiddleware = require("../middleware/optionalAuthMiddleware");
+const { bookingLimiter } = require("../middleware/rateLimiter");
+const idempotency = require("../middleware/idempotency");
+const { requirePermission } = require("../middleware/rbac");
 const {
     createRide,
     getRides,
@@ -39,7 +43,7 @@ router.get("/driver/verification-status", authMiddleware, driverController.getVe
 // ──────────────────────────────────────────────────────────────────────────
 
 // ─── Existing routes (unchanged) ──────────────────────────────────────────
-router.post("/", authMiddleware, createRide);
+router.post("/", authMiddleware, requirePermission("ride:create"), bookingLimiter, idempotency, createRide);
 
 router.get("/", optionalAuthMiddleware, getRides);
 
@@ -50,11 +54,11 @@ router.get("/my-rides", authMiddleware, getMyRides);
 
 router.get("/today", authMiddleware, getTodayRides);
 
-router.get("/admin/all", authMiddleware, getAllRides);
+router.get("/admin/all", authMiddleware, adminMiddleware, getAllRides);
 
 router.get("/:id", authMiddleware, getRideById);
 
-router.post("/:id/book", authMiddleware, bookRide);
+router.post("/:id/book", authMiddleware, requirePermission("ride:book"), bookingLimiter, idempotency, bookRide);
 
 router.delete("/delete/:id", authMiddleware, deleteRide);
 

@@ -3,6 +3,8 @@ const Booking = require("../models/Booking");
 const Notification = require("../models/Notification");
 const { notifyUser } = require("./fcm");
 const { buildDepartureDate } = require("./rideTime");
+const { enqueue } = require("./queue");
+const logger = require("./logger");
 
 const REMINDER_WINDOW_MS = 30 * 60 * 1000; // 30 minutes before departure
 const TICK_MS = 60 * 1000;                 // check every minute
@@ -14,81 +16,120 @@ const placeName = (p) => {
     return (obj && typeof obj === "object") ? (obj.displayName || obj.address || obj.name || "") : String(obj || "");
 };
 
-// Build the departure Date from the stored string `date` ("YYYY-MM-DD" or ISO)
-// and `time` ("HH:mm" or "HH:mm AM/PM"). Interpreted as IST (see rideTime.js).
 const getDepartureDate = (ride) => buildDepartureDate(ride.date, ride.time);
 
 const formatDepartureTime = (dep) =>
     dep.toLocaleTimeString([], { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
 
-// Send the reminder for one ride. `dryRun` only logs what would be sent.
-const sendForRide = async (ride, dryRun) => {
-    const dep = getDepartureDate(ride);
-    if (!dep) return;
-    const msUntil = dep.getTime() - Date.now();
-    if (msUntil <= 0 || msUntil > REMINDER_WINDOW_MS) return;
-
-    const pu = placeName(ride.pickup);
-    const de = placeName(ride.destination);
-    const depTime = formatDepartureTime(dep);
-
-    if (dryRun) {
-        console.log(
-            `[departureReminder][DRY] ride=${ride._id} departs ${dep.toISOString()} (~${Math.round(msUntil / 60000)} min) from "${pu}" to "${de}"`
-        );
-        return;
-    }
-
-    // Mark first so a crash/restart can never double-send for this ride.
-    ride.departureReminderSent = true;
-    await ride.save();
-
-    const title = "Ride Departing Soon";
-    const body = `Your ride from ${pu} to ${de} departs at ${depTime}.`;
-
-    const driverId = ride.user?._id;
-    if (driverId) {
-        try {
-            await Notification.create({ user: driverId, type: TYPE, title, message: body, rideId: ride._id });
-            await notifyUser(driverId, { type: TYPE, title, body, rideId: ride._id });
-        } catch (err) {
-            console.error("[departureReminder] driver notify error:", err.message);
-        }
-    }
-
-    const bookings = await Booking.find({ ride: ride._id, status: "confirmed" });
-    for (const b of bookings) {
-        try {
-            await Notification.create({ user: b.user, type: TYPE, title, message: body, rideId: ride._id });
-            await notifyUser(b.user, { type: TYPE, title, body, rideId: ride._id });
-        } catch (err) {
-            console.error("[departureReminder] passenger notify error:", err.message);
-        }
-    }
-
-    console.log(`[departureReminder] Sent departure reminder for ride ${ride._id} (${pu} → ${de})`);
-};
-
-// Find published rides departing within the next 30 minutes that haven't had a
-// reminder yet, and notify driver + confirmed passengers.
+// Batch-processes due rides without N+1 queries and uses an atomic claim on
+// departureReminderSent so multiple server instances never double-send.
 const checkAndSend = async ({ dryRun = false } = {}) => {
-    const rides = await Ride.find({
+    const candidateRides = await Ride.find({
         status: "published",
         departureReminderSent: { $ne: true },
-    }).populate("user", "_id firstName lastName");
+    })
+        .select("_id user pickup destination date time")
+        .populate("user", "_id firstName lastName")
+        .lean();
 
-    let sent = 0;
-    for (const ride of rides) {
-        await sendForRide(ride, dryRun);
-        sent += 1;
+    const dueRides = [];
+    for (const ride of candidateRides) {
+        const dep = getDepartureDate(ride);
+        if (!dep) continue;
+        const msUntil = dep.getTime() - Date.now();
+        if (msUntil > 0 && msUntil <= REMINDER_WINDOW_MS) {
+            dueRides.push({ ride, dep, msUntil });
+        }
     }
-    return sent;
+
+    if (dueRides.length === 0) return 0;
+
+    if (dryRun) {
+        for (const { ride, dep, msUntil } of dueRides) {
+            logger.info("departure_reminder_dry_run", {
+                rideId: String(ride._id),
+                departsAt: dep.toISOString(),
+                minutesUntil: Math.round(msUntil / 60000),
+            });
+        }
+        return dueRides.length;
+    }
+
+    const dueIds = dueRides.map(({ ride }) => ride._id);
+
+    // Bulk-fetch confirmed bookings for all due rides in ONE query (eliminates N+1).
+    const allBookings = await Booking.find({
+        ride: { $in: dueIds },
+        status: "confirmed",
+    })
+        .select("ride user")
+        .lean();
+
+    const bookingsByRide = new Map();
+    for (const b of allBookings) {
+        const key = String(b.ride);
+        if (!bookingsByRide.has(key)) bookingsByRide.set(key, []);
+        bookingsByRide.get(key).push(b);
+    }
+
+    const notificationsToInsert = [];
+    const pushJobs = [];
+    let processed = 0;
+
+    for (const { ride, dep } of dueRides) {
+        // Atomic claim prevents duplicate notifications across scaled instances.
+        const claimed = await Ride.findOneAndUpdate(
+            { _id: ride._id, departureReminderSent: { $ne: true } },
+            { $set: { departureReminderSent: true } },
+            { new: false }
+        ).lean();
+        if (!claimed) continue;
+
+        processed += 1;
+        const pu = placeName(ride.pickup);
+        const de = placeName(ride.destination);
+        const depTime = formatDepartureTime(dep);
+        const title = "Ride Departing Soon";
+        const body = `Your ride from ${pu} to ${de} departs at ${depTime}.`;
+
+        const driverId = ride.user?._id;
+        if (driverId) {
+            notificationsToInsert.push({ user: driverId, type: TYPE, title, message: body, rideId: ride._id });
+            pushJobs.push({ userId: driverId, title, body, rideId: ride._id });
+        }
+
+        const rideBookings = bookingsByRide.get(String(ride._id)) || [];
+        for (const b of rideBookings) {
+            notificationsToInsert.push({ user: b.user, type: TYPE, title, message: body, rideId: ride._id });
+            pushJobs.push({ userId: b.user, title, body, rideId: ride._id });
+        }
+    }
+
+    if (notificationsToInsert.length > 0) {
+        await Notification.insertMany(notificationsToInsert, { ordered: false }).catch((err) => {
+            logger.warn("departure_reminder_insert_error", { error: err.message });
+        });
+    }
+
+    for (const job of pushJobs) {
+        enqueue("departure_reminder_push", async (payload) => {
+            await notifyUser(payload.userId, {
+                type: TYPE,
+                title: payload.title,
+                body: payload.body,
+                rideId: payload.rideId,
+            });
+        }, job);
+    }
+
+    if (processed > 0) {
+        logger.info("departure_reminders_dispatched", { ridesCount: processed, pushCount: pushJobs.length });
+    }
+    return processed;
 };
 
 let running = false;
 
-// Kick off the periodic job. Runs once immediately (catches rides whose window
-// opened while the server was down), then every minute.
 const startDepartureReminderJob = () => {
     const tick = async () => {
         if (running) return;
@@ -96,7 +137,7 @@ const startDepartureReminderJob = () => {
         try {
             await checkAndSend();
         } catch (err) {
-            console.error("[departureReminder] Job error:", err);
+            logger.error("departure_reminder_job_error", { error: err.message });
         } finally {
             running = false;
         }
@@ -104,7 +145,7 @@ const startDepartureReminderJob = () => {
 
     tick();
     setInterval(tick, TICK_MS);
-    console.log("[departureReminder] Job started (every 60s, 30-min window)");
+    logger.info("departure_reminder_job_started", { intervalMs: TICK_MS, windowMs: REMINDER_WINDOW_MS });
 };
 
 module.exports = { checkAndSend, startDepartureReminderJob };

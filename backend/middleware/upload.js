@@ -6,10 +6,18 @@ const storage = new CloudinaryStorage({
     cloudinary,
     params: {
         folder: 'profile_pics',
-        allowed_formats: ['jpg', 'png', 'jpeg'],
+        allowed_formats: ['jpg', 'png', 'jpeg', 'webp'],
+        transformation: [
+            { width: 512, height: 512, crop: 'limit' },
+            { quality: 'auto:eco' },
+            { fetch_format: 'auto' },
+        ],
     },
 });
 
-const upload = multer({ storage });
+const upload = multer({
+    storage,
+    limits: { fileSize: 5 * 1024 * 1024 },
+});
 
 module.exports = upload;

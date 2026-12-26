@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const authMiddleware = require("../middleware/authMiddleware");
+const adminMiddleware = require("../middleware/adminMiddleware");
 
 const {
     getProfile,
@@ -16,7 +17,7 @@ const {
 
 const upload = require("../middleware/upload");
 
-router.get("/", authMiddleware, getAllUsers);
+router.get("/", authMiddleware, adminMiddleware, getAllUsers);
 
 router.get("/profile", authMiddleware, getProfile);
 
@@ -34,7 +35,7 @@ router.put("/remove-profile-pic", authMiddleware, removeProfilePic);
 router.put("/me/device-token", authMiddleware, saveDeviceToken);
 
 // BLOCK / UNBLOCK USER
-router.put("/block/:id", authMiddleware, toggleBlockUser);
+router.put("/block/:id", authMiddleware, adminMiddleware, toggleBlockUser);
 
 // USER STATS
 router.get("/:id/stats", authMiddleware, getUserStats);

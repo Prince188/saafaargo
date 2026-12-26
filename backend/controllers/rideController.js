@@ -8,6 +8,9 @@ const Visitor = require("../models/Visitor");
 const { notifyUser } = require("../util/fcm");
 const { buildDepartureDate } = require("../util/rideTime");
 const { getRideCountsByDriver, getRideCountForDriver } = require("../util/driverStats");
+const cache = require("../util/cache");
+const { enqueue } = require("../util/queue");
+const { getAnalyticsReadPreference } = require("../config/db");
 
 const extractCleanCity = (locationStr) => {
     if (!locationStr) return "";
@@ -357,7 +360,7 @@ exports.getRides = async (req, res) => {
         else if (sortBy === "seats_desc") sortOption = { seatsAvailable: -1 };
 
         const candidates = await Ride.find(dbQuery)
-            .populate("user", "firstName lastName email profilePic ratingAvg ratingCount")
+            .populate("user", "firstName lastName email profilePic ratingAvg ratingCount driverVerified")
             .sort(sortOption)
             .lean();
 
@@ -422,53 +425,81 @@ exports.getRides = async (req, res) => {
             }
         });
 
-        res.json({ success: true, count: rides.length, rides });
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+        const cursor = req.query.cursor ? String(req.query.cursor) : null;
+        const total = rides.length;
+        const totalPages = Math.max(1, Math.ceil(total / limit));
 
-        // Non-blocking asynchronous search log tracking
+        let paginatedRides;
+        if (cursor) {
+            const idx = rides.findIndex((r) => String(r._id) === cursor);
+            const start = idx >= 0 ? idx + 1 : 0;
+            paginatedRides = rides.slice(start, start + limit);
+        } else {
+            paginatedRides = (req.query.page !== undefined || req.query.limit !== undefined)
+                ? rides.slice((page - 1) * limit, page * limit)
+                : rides.slice(0, 100);
+        }
+        const lastRide = paginatedRides[paginatedRides.length - 1];
+        const lastGlobalIndex = lastRide ? rides.findIndex((r) => String(r._id) === String(lastRide._id)) : -1;
+        const hasMore = lastGlobalIndex >= 0 && lastGlobalIndex < rides.length - 1;
+        const nextCursor = hasMore ? String(lastRide._id) : null;
+
+        res.json({
+            success: true,
+            count: paginatedRides.length,
+            total,
+            page,
+            totalPages,
+            nextCursor,
+            hasMore,
+            rides: paginatedRides,
+        });
+
+        // Non-blocking queued search log tracking
         if (from && to) {
-            (async () => {
-                try {
-                    const fromCity = extractCleanCity(from);
-                    const toCity = extractCleanCity(to);
-                    const routeKey = `${fromCity} → ${toCity}`;
-                    const clientIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.socket?.remoteAddress || "";
-                    const userAgent = req.headers["user-agent"] || "";
-                    let userId = req.user?.id || req.user?._id || req.query.userId || null;
-
-                    // Fallback: If no direct auth token / userId, check if active visitor session on this IP has a known user
-                    if (!userId && clientIp) {
-                        try {
-                            const recentVisitor = await Visitor.findOne({
-                                ip: clientIp,
-                                userId: { $exists: true, $ne: "guest" }
-                            }).sort({ updatedAt: -1 });
-
-                            if (recentVisitor && recentVisitor.userId && mongoose.Types.ObjectId.isValid(recentVisitor.userId)) {
-                                userId = recentVisitor.userId;
-                            }
-                        } catch (vErr) {
-                            // ignore fallback error
+            const logPayload = {
+                from: String(from).trim(),
+                to: String(to).trim(),
+                fromCity: extractCleanCity(from) || "Unknown",
+                toCity: extractCleanCity(to) || "Unknown",
+                travelDate: date || "",
+                travelTime: searchTime ? String(searchTime).trim() : "",
+                seats: requestedSeats,
+                resultsCount: total,
+                userId: req.user?.id || req.user?._id || req.query.userId || null,
+                clientIp: req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.socket?.remoteAddress || "",
+                userAgent: req.headers["user-agent"] || "",
+            };
+            enqueue("search_log", async (p) => {
+                let uid = p.userId;
+                if (!uid && p.clientIp) {
+                    try {
+                        const recentVisitor = await Visitor.findOne({
+                            ip: p.clientIp,
+                            userId: { $exists: true, $ne: "guest" }
+                        }).sort({ updatedAt: -1 }).lean();
+                        if (recentVisitor?.userId && mongoose.Types.ObjectId.isValid(recentVisitor.userId)) {
+                            uid = recentVisitor.userId;
                         }
-                    }
-
-                    await SearchLog.create({
-                        from: String(from).trim(),
-                        to: String(to).trim(),
-                        fromCity: fromCity || "Unknown",
-                        toCity: toCity || "Unknown",
-                        routeKey,
-                        travelDate: date || "",
-                        travelTime: searchTime ? String(searchTime).trim() : "",
-                        seats: requestedSeats,
-                        resultsCount: rides.length,
-                        userId: (userId && mongoose.Types.ObjectId.isValid(userId)) ? userId : null,
-                        ip: clientIp,
-                        userAgent,
-                    });
-                } catch (logErr) {
-                    console.error("[SearchLog] Error saving search log:", logErr.message);
+                    } catch {}
                 }
-            })();
+                await SearchLog.create({
+                    from: p.from,
+                    to: p.to,
+                    fromCity: p.fromCity,
+                    toCity: p.toCity,
+                    routeKey: `${p.fromCity} → ${p.toCity}`,
+                    travelDate: p.travelDate,
+                    travelTime: p.travelTime,
+                    seats: p.seats,
+                    resultsCount: p.resultsCount,
+                    userId: (uid && mongoose.Types.ObjectId.isValid(uid)) ? uid : null,
+                    ip: p.clientIp,
+                    userAgent: p.userAgent,
+                });
+            }, logPayload);
         }
 
     } catch (err) {
@@ -483,15 +514,37 @@ exports.getRides = async (req, res) => {
 
 exports.getMyRides = async (req, res) => {
     try {
-        console.log("USER:", req.user);
-
         if (!req.user || !req.user.id) {
             return res.status(401).json({ error: "Unauthorized" });
         }
 
-        const rides = await Ride.find({ user: req.user.id })
-            .sort({ createdAt: -1 });
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+        const cursor = req.query.cursor;
+        const skip = cursor ? 0 : (page - 1) * limit;
 
+        const filter = { user: req.user.id };
+        if (cursor && mongoose.Types.ObjectId.isValid(cursor)) {
+            filter._id = { $lt: new mongoose.Types.ObjectId(cursor) };
+        }
+
+        const [rows, total] = await Promise.all([
+            Ride.find(filter)
+                .sort({ _id: -1 })
+                .skip(skip)
+                .limit(limit + 1)
+                .lean(),
+            Ride.countDocuments({ user: req.user.id }),
+        ]);
+
+        const hasMore = rows.length > limit;
+        const rides = hasMore ? rows.slice(0, limit) : rows;
+        const nextCursor = hasMore ? String(rides[rides.length - 1]._id) : null;
+
+        res.setHeader("X-Total-Count", String(total));
+        res.setHeader("X-Total-Pages", String(Math.max(1, Math.ceil(total / limit))));
+        if (nextCursor) res.setHeader("X-Next-Cursor", nextCursor);
+        res.setHeader("X-Has-More", String(hasMore));
         res.json(rides);
 
     } catch (err) {
@@ -525,7 +578,7 @@ exports.getTodayRides = async (req, res) => {
             date,
             status: active,
         })
-            .populate("user", "_id firstName lastName email profilePic ratingAvg ratingCount")
+            .populate("user", "_id firstName lastName email profilePic ratingAvg ratingCount driverVerified")
             .lean();
 
         // Rides the user booked (confirmed) and which depart today. The
@@ -830,7 +883,10 @@ exports.deleteRide = async (req, res) => {
         }
 
         if (ride.user.toString() !== req.user.id) {
-            return res.status(403).json({ success: false, message: "Unauthorized" });
+            const requester = await User.findById(req.user.id).select("role status").lean();
+            if (!requester || requester.status === "block" || requester.role !== "admin") {
+                return res.status(403).json({ success: false, message: "Unauthorized" });
+            }
         }
 
         await Ride.findByIdAndDelete(rideId);
@@ -844,11 +900,30 @@ exports.deleteRide = async (req, res) => {
 
 exports.getAllRides = async (req, res) => {
     try {
-        const rides = await Ride.find()
-            .populate("user", "firstName lastName email")
-            .sort({ createdAt: -1 });
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+        const skip = (page - 1) * limit;
 
-        res.status(200).json({ success: true, rides });
+        const [rides, total] = await Promise.all([
+            Ride.find()
+                .populate("user", "firstName lastName email")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean(),
+            Ride.countDocuments(),
+        ]);
+
+        res.status(200).json({
+            success: true,
+            rides,
+            pagination: {
+                page,
+                limit,
+                total,
+                totalPages: Math.max(1, Math.ceil(total / limit)),
+            },
+        });
 
     } catch (error) {
         console.log(error);
@@ -1316,6 +1391,11 @@ const DEFAULT_CORRIDORS = [
 
 exports.getPopularRoutes = async (req, res) => {
     try {
+        const cached = await cache.getJson("rides:popular-routes");
+        if (cached) {
+            return res.status(200).json({ success: true, routes: cached, cached: true });
+        }
+
         const topSearches = await SearchLog.aggregate([
             {
                 $match: {
@@ -1341,7 +1421,7 @@ exports.getPopularRoutes = async (req, res) => {
             },
             { $sort: { totalSearches: -1, lastSearched: -1 } },
             { $limit: 5 }
-        ]);
+        ]).read(getAnalyticsReadPreference());
 
         const result = topSearches.map(item => ({
             from: item._id.from,
@@ -1365,6 +1445,7 @@ exports.getPopularRoutes = async (req, res) => {
             result.push(...randomFillers);
         }
 
+        await cache.setJson("rides:popular-routes", result, 300);
         res.status(200).json({ success: true, routes: result });
     } catch (err) {
         console.error("[getPopularRoutes] Error:", err);

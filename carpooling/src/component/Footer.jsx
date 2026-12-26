@@ -69,11 +69,15 @@ const Footer = () => {
                             className="inline-block mb-4 transition-transform duration-200 active:scale-95"
                             aria-label="SafarGo"
                         >
-                            <img
-                                src="/logo.png"
-                                alt="SafarGo Logo"
-                                className="h-9 w-auto object-contain brightness-0 invert"
-                            />
+                                <img
+                                    src="/logo.png"
+                                    alt="SafarGo Logo"
+                                    width="120"
+                                    height="36"
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="h-9 w-auto object-contain brightness-0 invert"
+                                />
                         </Link>
                         <p className="text-[17px] font-medium text-white/90 tracking-tight max-w-[420px] mb-2">
                             Don't travel alone. Carpool smarter.

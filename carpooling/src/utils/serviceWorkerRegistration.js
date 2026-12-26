@@ -1,0 +1,10 @@
+export function registerServiceWorker() {
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    if (process.env.NODE_ENV !== "production") return;
+
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch((err) => {
+            console.warn("[PWA] Service worker registration failed:", err?.message || err);
+        });
+    });
+}

@@ -2,6 +2,9 @@ const Ride = require("../models/Ride");
 const Booking = require("../models/Booking");
 const Notification = require("../models/Notification");
 const { notifyUser } = require("../util/fcm");
+const mongoose = require("mongoose");
+const LedgerEntry = require("../models/LedgerEntry");
+const { runInTransaction } = require("../util/mongoTransaction");
 const { getRideCountsByDriver } = require("../util/driverStats");
 
 const placeName = (p) => {
@@ -243,22 +246,38 @@ exports.getMyTrips = async (req, res) => {
     try {
 
         const userId = req.user.id;
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+        const cursor = req.query.cursor;
+        const skip = cursor ? 0 : (page - 1) * limit;
 
-        const trips = await Booking.find({
-            user: userId
-        })
+        const filter = { user: userId };
+        if (cursor && mongoose.Types.ObjectId.isValid(cursor)) {
+            filter._id = { $lt: new mongoose.Types.ObjectId(cursor) };
+        }
 
-            .populate({
-                path: "ride",
-                select: "-pickupOtp",
-                populate: {
-                    path: "user",
-                    select: "firstName lastName email phone profilePic ratingAvg ratingCount"
-                }
-            })
+        const [rows, total] = await Promise.all([
+            Booking.find(filter)
+                .populate({
+                    path: "ride",
+                    select: "-pickupOtp",
+                    populate: {
+                        path: "user",
+                        select: "firstName lastName email phone profilePic ratingAvg ratingCount"
+                    }
+                })
+                .sort({ _id: -1 })
+                .skip(skip)
+                .limit(limit + 1)
+                .lean(),
+            Booking.countDocuments({ user: userId }),
+        ]);
 
-            .sort({ createdAt: -1 })
-            .lean();
+        const hasMore = rows.length > limit;
+        const trips = hasMore ? rows.slice(0, limit) : rows;
+        const nextCursor = hasMore ? String(trips[trips.length - 1]._id) : null;
+        if (nextCursor) res.setHeader("X-Next-Cursor", nextCursor);
+        res.setHeader("X-Has-More", String(hasMore));
 
         // Attach each driver's total ride count so trip cards can show it.
         const driverIds = trips.map((t) => t.ride?.user?._id).filter(Boolean);
@@ -272,6 +291,8 @@ exports.getMyTrips = async (req, res) => {
             }
         });
 
+        res.setHeader("X-Total-Count", String(total));
+        res.setHeader("X-Total-Pages", String(Math.max(1, Math.ceil(total / limit))));
         res.status(200).json(trips);
 
     } catch (err) {
@@ -540,39 +561,56 @@ exports.acceptBooking = async (req, res) => {
             return res.status(400).json({ message: "Not enough seats available to confirm this booking" });
         }
 
-        booking.status = "confirmed";
-        booking.pickupOtp = await generatePickupOtp(ride._id);
-        await booking.save();
+        const generatedOtp = await generatePickupOtp(ride._id);
+        await runInTransaction(async (session) => {
+            const opts = session ? { session } : {};
+            booking.status = "confirmed";
+            booking.pickupOtp = generatedOtp;
+            await booking.save(opts);
 
-        // Reduce seats, release the hold, add the passenger, add earnings.
-        ride.seatsAvailable -= booking.seatsBooked;
-        ride.heldSeats = Math.max(0, (Number(ride.heldSeats) || 0) - booking.seatsBooked);
+            // Reduce seats, release the hold, add the passenger, add earnings.
+            ride.seatsAvailable -= booking.seatsBooked;
+            ride.heldSeats = Math.max(0, (Number(ride.heldSeats) || 0) - booking.seatsBooked);
 
-        if (!ride.passengers) ride.passengers = [];
-        const passenger = ride.passengers.find(
-            (p) => p.user.toString() === booking.user.toString()
-        );
-        if (passenger) {
-            passenger.seatsBooked += booking.seatsBooked;
-            passenger.amountPaid = (passenger.amountPaid || 0) + (booking.amountPaid || 0);
-            passenger.from = booking.from;
-            passenger.to = booking.to;
-        } else {
-            ride.passengers.push({
-                user: booking.user,
-                name: booking.name,
-                phone: booking.phone,
-                email: booking.email,
-                from: booking.from,
-                to: booking.to,
-                amountPaid: booking.amountPaid,
-                seatsBooked: booking.seatsBooked
-            });
-        }
+            if (!ride.passengers) ride.passengers = [];
+            const passenger = ride.passengers.find(
+                (p) => p.user.toString() === booking.user.toString()
+            );
+            if (passenger) {
+                passenger.seatsBooked += booking.seatsBooked;
+                passenger.amountPaid = (passenger.amountPaid || 0) + (booking.amountPaid || 0);
+                passenger.from = booking.from;
+                passenger.to = booking.to;
+            } else {
+                ride.passengers.push({
+                    user: booking.user,
+                    name: booking.name,
+                    phone: booking.phone,
+                    email: booking.email,
+                    from: booking.from,
+                    to: booking.to,
+                    amountPaid: booking.amountPaid,
+                    seatsBooked: booking.seatsBooked
+                });
+            }
 
-        ride.totalEarning = (ride.totalEarning || 0) + (booking.amountPaid || 0);
-        ride.markModified('totalEarning');
-        await ride.save();
+            ride.totalEarning = (ride.totalEarning || 0) + (booking.amountPaid || 0);
+            ride.markModified('totalEarning');
+            await ride.save(opts);
+
+            await LedgerEntry.create(
+                [{
+                    user: booking.user,
+                    ride: ride._id,
+                    booking: booking._id,
+                    type: "booking_confirmed",
+                    amount: booking.amountPaid || 0,
+                    seats: booking.seatsBooked,
+                    note: "Seat confirmed & earnings credited atomically",
+                }],
+                opts
+            );
+        });
 
         // Notify the passenger that their booking was confirmed.
         try {
@@ -641,12 +679,28 @@ exports.declineBooking = async (req, res) => {
             return res.status(400).json({ message: "Booking is no longer pending" });
         }
 
-        booking.status = "declined";
-        await booking.save();
+        await runInTransaction(async (session) => {
+            const opts = session ? { session } : {};
+            booking.status = "declined";
+            await booking.save(opts);
 
-        // Release the held seats.
-        ride.heldSeats = Math.max(0, (Number(ride.heldSeats) || 0) - booking.seatsBooked);
-        await ride.save();
+            // Release the held seats.
+            ride.heldSeats = Math.max(0, (Number(ride.heldSeats) || 0) - booking.seatsBooked);
+            await ride.save(opts);
+
+            await LedgerEntry.create(
+                [{
+                    user: booking.user,
+                    ride: ride._id,
+                    booking: booking._id,
+                    type: "booking_declined",
+                    amount: booking.amountPaid || 0,
+                    seats: booking.seatsBooked,
+                    note: "Held seats released atomically",
+                }],
+                opts
+            );
+        });
 
         // Notify the passenger that their request was declined.
         try {

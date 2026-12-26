@@ -78,3 +78,15 @@ exports.getSubscribers = async (req, res) => {
         });
     }
 };
+
+exports.removeSubscriber = async (req, res) => {
+    try {
+        const removed = await Newsletter.findByIdAndDelete(req.params.id);
+        if (!removed) {
+            return res.status(404).json({ success: false, message: "Subscriber not found" });
+        }
+        res.status(200).json({ success: true, message: "Subscriber removed" });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};

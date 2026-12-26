@@ -7,3 +7,5 @@ dist/backend/firebase-service-account.json
 backend/service-account*.json
 backend/firebase-service-account.json
 backend/service-account*.json
+
+backend/backups/

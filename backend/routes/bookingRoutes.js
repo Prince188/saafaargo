@@ -12,10 +12,13 @@ const {
 } = require("../controllers/bookingController");
 
 const authMiddleware = require("../middleware/authMiddleware");
+const { bookingLimiter } = require("../middleware/rateLimiter");
+const idempotency = require("../middleware/idempotency");
+const { requirePermission } = require("../middleware/rbac");
 
 
 // Book Ride
-router.post("/rides/:id/book", authMiddleware, bookRide);
+router.post("/rides/:id/book", authMiddleware, requirePermission("ride:book"), bookingLimiter, idempotency, bookRide);
 
 // My Trips
 router.get("/my-trips", authMiddleware, getMyTrips);
@@ -27,7 +30,7 @@ router.put("/cancel/:id", authMiddleware, cancelTrip);
 router.get("/requests", authMiddleware, getDriverRequests);
 
 // Driver: accept / decline a pending booking request
-router.post("/:id/accept", authMiddleware, acceptBooking);
+router.post("/:id/accept", authMiddleware, idempotency, acceptBooking);
 router.post("/:id/decline", authMiddleware, declineBooking);
 
 

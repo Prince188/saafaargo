@@ -3,7 +3,10 @@ const cloudinary = require("../config/cloudinary");
 const { Readable } = require("stream");
 
 const storage = multer.memoryStorage();
-const driverUpload = multer({ storage });
+const driverUpload = multer({
+    storage,
+    limits: { fileSize: 5 * 1024 * 1024 },
+});
 
 const uploadToCloudinary = (fileBuffer, options) => {
     return new Promise((resolve, reject) => {
@@ -25,11 +28,20 @@ const handleDriverDocUpload = async (req, res, next) => {
 
             const isPdf = file.mimetype === "application/pdf";
 
-            const result = await uploadToCloudinary(file.buffer, {
+            const uploadOptions = {
                 folder: "driver_documents",
                 resource_type: isPdf ? "raw" : "image",
                 public_id: Date.now() + "-" + file.originalname.replace(/\s+/g, "_"),
-            });
+            };
+            if (!isPdf) {
+                uploadOptions.transformation = [
+                    { width: 1600, crop: "limit" },
+                    { quality: "auto:good" },
+                    { fetch_format: "auto" },
+                ];
+            }
+
+            const result = await uploadToCloudinary(file.buffer, uploadOptions);
 
             // Overwrite so controller can still use req.files[field][0].path
             req.files[fieldName][0].path = result.secure_url;

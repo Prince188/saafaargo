@@ -97,4 +97,8 @@ const userSchema = new mongoose.Schema({
     { timestamps: true }
 );
 
+userSchema.index({ role: 1, status: 1 });
+userSchema.index({ driverVerificationStatus: 1, createdAt: -1 });
+userSchema.index({ firstName: "text", lastName: "text", email: "text" });
+
 module.exports = mongoose.model("User", userSchema);

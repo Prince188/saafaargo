@@ -1,6 +1,7 @@
 import SEO from '../../component/SEO';
 import React, { useEffect, useState } from "react";
 import API from "../../api/api";
+import { optimizeImageUrl } from "../../utils/imageUrl";
 import { Link } from "react-router-dom";
 import {
     FaCalendarAlt,
@@ -20,7 +21,13 @@ const Blogs = () => {
     const [blogs, setBlogs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
+    const [debouncedSearch, setDebouncedSearch] = useState("");
     const [selectedCategory, setSelectedCategory] = useState("all");
+
+    useEffect(() => {
+        const timer = setTimeout(() => setDebouncedSearch(searchTerm), 250);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
 
     useEffect(() => {
         fetchBlogs();
@@ -37,10 +44,10 @@ const Blogs = () => {
         }
     };
 
-    // Filter blogs based on search
+    // Filter blogs based on debounced search
     const filteredBlogs = blogs.filter(blog =>
-        blog.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (blog.content && blog.content.toLowerCase().includes(searchTerm.toLowerCase()))
+        blog.title.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+        (blog.content && blog.content.toLowerCase().includes(debouncedSearch.toLowerCase()))
     );
 
     // Get unique categories (you can add category field to your blog model)
@@ -153,8 +160,12 @@ const Blogs = () => {
                                 <div className="relative h-56 overflow-hidden bg-sage-5">
                                     {blog.image ? (
                                         <img
-                                            src={blog.image}
+                                            src={optimizeImageUrl(blog.image, 800)}
                                             alt={blog.title}
+                                            width="400"
+                                            height="224"
+                                            loading="lazy"
+                                            decoding="async"
                                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                             onError={(e) => {
                                                 e.target.src = "https://via.placeholder.com/800x600?text=No+Image";

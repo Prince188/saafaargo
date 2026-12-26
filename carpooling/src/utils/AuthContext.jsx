@@ -20,9 +20,9 @@ export const AuthProvider = ({ children }) => {
       }
 
       const res = await axios.get(`${API_URL}/users/me`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        timeout: 25000,
+        withCredentials: true,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 
       setUser(res.data.user);
